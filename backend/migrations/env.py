@@ -1,5 +1,5 @@
 from alembic import context
-from app.database import get_engine
+from app.database import get_migration_engine
 from app.models import Base
 
 target_metadata = Base.metadata
@@ -9,7 +9,7 @@ if context.is_offline_mode():
     with context.begin_transaction():
         context.run_migrations()
 else:
-    with get_engine().connect() as connection:
+    with get_migration_engine().connect() as connection:
         context.configure(connection=connection, target_metadata=target_metadata)
         with context.begin_transaction():
             context.run_migrations()
