@@ -5,3 +5,13 @@ __pycache__/
 .pytest_cache/
 .env
 *.pyc
+
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.dump
+*.backup
+security-reports/
