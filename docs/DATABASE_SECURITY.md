@@ -1,6 +1,6 @@
 # Database security — SR10
 
-Status: implementation committed; local execution and acceptance verification pending.
+Status: implementation and constraint tests committed. Backend CI success was reported for commit 970c516; local execution and full acceptance verification remain pending.
 
 ## Local Windows setup
 
@@ -61,4 +61,4 @@ Record redacted outputs, date and commit SHA. Never resolve permission errors by
 
 ## Limitations
 
-Column grants must be reconciled with future ORM writes. Runtime can access multiple users' records; application authorization and privacy lifecycle are still pending. Hash-only storage requires service enforcement. Cluster-wide database isolation, production TLS, secret rotation, backup recovery, constraint integration tests and CI security gates remain pending. No business logic should be introduced until foundation checks pass.
+Column grants must be reconciled with future ORM writes. Runtime can access multiple users' records; application authorization and privacy lifecycle are still pending. Hash-only storage requires service enforcement. Cluster-wide database isolation, production TLS, secret rotation, backup recovery, production security gates remain pending. No business logic should be introduced until foundation checks pass.
