@@ -6,3 +6,6 @@ SQLAlchemy==2.0.36
 psycopg[binary]
 python-dotenv==1.2.4
 alembic>=1.14,<2
+
+# Explicitly upgrade the seeded virtualenv installer; the audit includes pip.
+pip>=26.3.1,<27

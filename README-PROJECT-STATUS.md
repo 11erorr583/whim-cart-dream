@@ -25,8 +25,8 @@ environment is not proof of production readiness.
 | PostgreSQL local services | Verified at baseline CI | [compose.yaml](compose.yaml), PostgreSQL 16 CI service; development only, not a production server. |
 | Identity schema and migrations | Verified at baseline CI | [models.py](backend/app/models.py), [0001_identity.py](backend/migrations/versions/0001_identity.py); users, sessions, identity tokens, preferences; Alembic drift check and 10 constraint tests. No authentication endpoints. |
 | Least-privilege database roles | Verified at baseline CI; partial SR10 | [bootstrap](backend/sql/bootstrap_roles.sql), [runtime grants](backend/sql/grant_runtime.sql); 8 permission tests. Production isolation, TLS, backups and secrets remain pending. |
-| Backend CI and security scans | Verified at baseline CI; updated | Baseline 4 jobs passed. New dependency locks, warning gate and Windows checks require new CI evidence. |
-| Dependency hardening | Implemented; Linux verification passed | [App lock](backend/requirements.txt), [tool lock](backend/requirements-tools.txt), [maintenance](docs/DEPENDENCIES.md); installed exact hashed wheels, audits passed; Windows and Postgres CI on new locks pending. |
+| Backend CI and security scans | Verified at baseline CI; updated | Baseline 4 jobs passed. First lock CI: Linux foundation, Bandit and Gitleaks passed; installer advisories surfaced during dependency audit. Follow-up CI pending. |
+| Dependency hardening | Implemented; Linux verification passed | [App lock](backend/requirements.txt), [tool lock](backend/requirements-tools.txt), [maintenance](docs/DEPENDENCIES.md); installed exact hashed wheels, audits passed; First locked PostgreSQL CI passed all 25 tests; follow-up CI must confirm the pinned installer and Windows audit. |
 | Requirements and design | Partial | [SRS](docs/SRS.md), [architecture](docs/SYSTEM_ARCHITECTURE.md), [database architecture/ERD](docs/DATABASE_ARCHITECTURE.md), [stories](docs/USER_STORIES.md), [use cases](docs/USE_CASE_DIAGRAM.md), [threat model](docs/THREAT_MODEL.md), [data protection](docs/DATA_PROTECTION.md), [security policy](SECURITY.md). Designs exist; owner approvals and implementation evidence are not complete. |
 | React frontend | Partial — landing only | [main.tsx](frontend/src/main.tsx), [package.json](frontend/package.json); calls health API, states simulation; npm lock, build CI, complete UI, accessibility and browser tests pending. |
 | Authentication, authorization, privacy/account lifecycle | Pending | Schema is not login or authorization. No registration, reset, session issuance, account API or deletion/export implementation. |
@@ -132,7 +132,8 @@ logic or public registration while foundation gates are open.
   Seven database-independent tests passed with no deprecation warnings;
   18 PostgreSQL tests skipped locally because no test DB was available.
 - The new CI adds Windows lock installation, unit tests and audits.
-  New commit CI outcomes must be checked on [Actions](https://github.com/11erorr583/whim-cart-dream/actions)
+  First locked [CI run 50920286174](https://github.com/11erorr583/whim-cart-dream/actions/runs/50920286174) passed all 25 Linux foundation tests without deprecation warnings, schema drift, Bandit, and Gitleaks. The dependency audit detected advisories in the virtual environment's seeded pip 25.0.1 (including PYSEC-2026-3721); the follow-up pins pip 26.3.1 in the development lock without suppressing advisories.
+- Follow-up commit CI outcomes must be checked on [Actions](https://github.com/11erorr583/whim-cart-dream/actions)
   (including all 25 Linux tests, no skips, no deprecation warnings, schema
   check, scanners and Windows checks). Do not reuse the old green run as proof.
 - No deep security scan, public deployment, frontend build or production

@@ -54,7 +54,7 @@ Do not silence a warning merely to make CI pass.
 ## Remaining production gates
 
 Lock coverage here is backend development/test and Python security tooling,
-not a runtime-only container. Still pending: a runtime-only dependency
+not a runtime-only container. The development lock also pins pip itself because the initial CI run exposed advisories in the runner-seeded installer. Still pending: a runtime-only dependency
 lock, frontend npm lock and CI build/audit, immutable container digests,
 container/SBOM scanning, reviewed vulnerability-update workflow, required
 main checks, and exact-tested-commit staging/release gates. Vulnerability
