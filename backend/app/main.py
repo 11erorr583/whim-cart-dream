@@ -1,11 +1,20 @@
 import logging
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Response
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.config import validate_startup
 from app.database import check_database
 
-app = FastAPI(title="Whim Cart Dream", version="0.1.0")
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    validate_startup()
+    yield
+
+
+app = FastAPI(title="Whim Cart Dream", version="0.1.0", debug=False, lifespan=lifespan)
 logger = logging.getLogger(__name__)
 
 

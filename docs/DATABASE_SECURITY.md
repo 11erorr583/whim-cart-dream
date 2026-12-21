@@ -19,6 +19,7 @@ Enter distinct strong passwords at the prompts. In a dedicated PowerShell termin
 cd backend
 .\.venv\Scripts\Activate.ps1
 python -m pip install --require-hashes --only-binary=:all: -r requirements.txt
+$env:WHIM_ENV = "development"
 $env:MIGRATION_DB_NAME = "whim_foundation"
 $env:MIGRATION_DB_USER = "whim_migrator"
 $env:MIGRATION_DB_PASSWORD = [System.Net.NetworkCredential]::new("", (Read-Host "Migration password" -AsSecureString)).Password
@@ -38,6 +39,7 @@ docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d whim_foundation -f /tm
 In a new terminal, from backend with the virtual environment active:
 
 ```powershell
+$env:WHIM_ENV = "development"
 $env:APP_DB_NAME = "whim_foundation"
 $env:APP_DB_USER = "whim_runtime"
 $env:APP_DB_PASSWORD = [System.Net.NetworkCredential]::new("", (Read-Host "Runtime password" -AsSecureString)).Password
@@ -58,6 +60,10 @@ Host and port default to 127.0.0.1 and 5432. DBeaver: create a PostgreSQL connec
 - [ ] Verify local-only port binding and readiness failure on database outage.
 
 Record redacted outputs, date and commit SHA. Never resolve permission errors by granting superuser. If connection fails, check Docker status, credentials and environment variables in the same terminal. If migration fails, stop before applying grants.
+
+## Production configuration
+
+The API and Alembic now validate an explicit environment and separate process credentials. Follow [production environment policy](PRODUCTION_ENVIRONMENT.md) for the fail-closed rules. These local bootstrap scripts are not production provisioning scripts. Actual production TLS connectivity and server-side roles still require staging verification.
 
 ## Limitations
 

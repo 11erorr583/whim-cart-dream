@@ -1,6 +1,5 @@
 """PostgreSQL connection and session management."""
 
-import os
 from functools import lru_cache
 from collections.abc import Iterator
 
@@ -8,22 +7,30 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.engine import Engine, URL
 from sqlalchemy.orm import Session
 
+from app.config import load_database_config
+
 
 def build_engine(prefix: str) -> Engine:
+    config = load_database_config(prefix)
     database_url = URL.create(
         drivername="postgresql+psycopg",
-        username=os.environ[f"{prefix}_USER"],
-        password=os.environ[f"{prefix}_PASSWORD"],
-        host=os.getenv(f"{prefix}_HOST", "127.0.0.1"),
-        port=int(os.getenv(f"{prefix}_PORT", "5432")),
-        database=os.environ[f"{prefix}_NAME"],
+        username=config.username,
+        password=config.password,
+        host=config.host,
+        port=config.port,
+        database=config.database,
     )
 
+    connect_args: dict[str, int | str] = {"connect_timeout": 5}
+    if config.sslrootcert is not None:
+        connect_args.update(
+            sslmode="verify-full", sslrootcert=config.sslrootcert, gssencmode="disable"
+        )
     return create_engine(
         database_url,
         pool_pre_ping=True,
         hide_parameters=True,
-        connect_args={"connect_timeout": 5},
+        connect_args=connect_args,
     )
 
 

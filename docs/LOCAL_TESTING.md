@@ -2,7 +2,7 @@
 
 From the repository root, ensure the private .env exists and run docker compose ps. Use docker compose up -d db if stopped. Never delete volumes to troubleshoot.
 
-From backend with the virtual environment active:
+From backend with the virtual environment active, set `WHIM_ENV=development` (PowerShell: `$env:WHIM_ENV = "development"`; bash: `export WHIM_ENV=development`). Set the runtime environment variables by following [database security setup](DATABASE_SECURITY.md). The root .env is for local Compose; it is not automatically loaded by Python. Then:
 - python -m pip install --require-hashes --only-binary=:all: -r requirements.txt
 - python -m pytest -q
 - python -m uvicorn app.main:app --reload
