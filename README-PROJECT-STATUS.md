@@ -2,6 +2,7 @@
 
 **Last reviewed:** 22 December 2026 (Pakistan time)  
 **Reviewed baseline:** [`2ee1273`](https://github.com/11erorr583/whim-cart-dream/commit/2ee1273c52af8304c549af05bd63c41326e3f0cd), main  
+**Verified foundation code revision:** [`5ca6c4a`](https://github.com/11erorr583/whim-cart-dream/commit/5ca6c4abe5c90184c1b9b5f79eb95e25fd78d403), [CI run 50920544010](https://github.com/11erorr583/whim-cart-dream/actions/runs/50920544010) (all five jobs passed).  
 **Current stage:** P0 — foundation hardening; **not production-ready**.
 
 This is a living progress register, not a substitute for the requirements.
@@ -25,8 +26,8 @@ environment is not proof of production readiness.
 | PostgreSQL local services | Verified at baseline CI | [compose.yaml](compose.yaml), PostgreSQL 16 CI service; development only, not a production server. |
 | Identity schema and migrations | Verified at baseline CI | [models.py](backend/app/models.py), [0001_identity.py](backend/migrations/versions/0001_identity.py); users, sessions, identity tokens, preferences; Alembic drift check and 10 constraint tests. No authentication endpoints. |
 | Least-privilege database roles | Verified at baseline CI; partial SR10 | [bootstrap](backend/sql/bootstrap_roles.sql), [runtime grants](backend/sql/grant_runtime.sql); 8 permission tests. Production isolation, TLS, backups and secrets remain pending. |
-| Backend CI and security scans | Verified at baseline CI; updated | Baseline 4 jobs passed. First lock CI: Linux foundation, Bandit and Gitleaks passed; installer advisories surfaced during dependency audit. Follow-up CI pending. |
-| Dependency hardening | Implemented; Linux verification passed | [App lock](backend/requirements.txt), [tool lock](backend/requirements-tools.txt), [maintenance](docs/DEPENDENCIES.md); installed exact hashed wheels, audits passed; First locked PostgreSQL CI passed all 25 tests; follow-up CI must confirm the pinned installer and Windows audit. |
+| Backend CI and security scans | Verified at code revision | All five latest jobs passed, including Windows installation, tests and both audits. First-run installer finding remediated. |
+| Dependency hardening | Verified at code revision | [App lock](backend/requirements.txt), [tool lock](backend/requirements-tools.txt), [maintenance](docs/DEPENDENCIES.md); hash-locked installation and audits passed on Linux/Windows, 25 Linux and seven Windows tests passed without deprecation warnings. |
 | Requirements and design | Partial | [SRS](docs/SRS.md), [architecture](docs/SYSTEM_ARCHITECTURE.md), [database architecture/ERD](docs/DATABASE_ARCHITECTURE.md), [stories](docs/USER_STORIES.md), [use cases](docs/USE_CASE_DIAGRAM.md), [threat model](docs/THREAT_MODEL.md), [data protection](docs/DATA_PROTECTION.md), [security policy](SECURITY.md). Designs exist; owner approvals and implementation evidence are not complete. |
 | React frontend | Partial — landing only | [main.tsx](frontend/src/main.tsx), [package.json](frontend/package.json); calls health API, states simulation; npm lock, build CI, complete UI, accessibility and browser tests pending. |
 | Authentication, authorization, privacy/account lifecycle | Pending | Schema is not login or authorization. No registration, reset, session issuance, account API or deletion/export implementation. |
@@ -80,7 +81,7 @@ and measured verification. Do not treat design documentation as passing tests.
 | 3D / sound | Three.js, React Three Fiber, Drei, Web Audio | Planned; no dependencies or assets committed. |
 | Background processing | Database-backed worker/outbox | Planned; Redis/Celery optional, not required now. |
 | Voice | In-app voice; later approved provider adapter | No provider chosen, no real calls enabled. |
-| DevSecOps | pytest, GitHub Actions, pip-audit, Bandit, Gitleaks, Docker | Baseline checks pass; new pytest 9.2.0, HTTPX2 2.18.1, pip-audit 2.10.1 and Bandit 1.9.4 locks; Windows job added. Frontend tests, image scanning, SBOM and release automation pending. |
+| DevSecOps | pytest, GitHub Actions, pip-audit, Bandit, Gitleaks, Docker | All five current jobs pass; new pytest 9.2.0, HTTPX2 2.18.1, pip-audit 2.10.1 and Bandit 1.9.4 locks; Windows job added. Frontend tests, image scanning, SBOM and release automation pending. |
 | Hosting | TLS edge, private PostgreSQL, separate staging/production | Design only; production host, secrets manager, backups and recovery not selected/verified. |
 
 ## 4. Security and privacy acceptance register
@@ -93,7 +94,7 @@ and measured verification. Do not treat design documentation as passing tests.
 | SR07–SR08 Calls/webhook safety | Pending | Consent, verified number, abuse limits, signed/deduplicated webhook and no ambiguous retries. |
 | SR09 Asset safety | Pending | Licensing, provenance, origin allowlist, limits, integrity and malformed input tests. |
 | SR10 Database/secrets | Partial | Role separation and local network binding implemented; production private DB/TLS/encryption/rotation/startup policy/backup restore pending. |
-| SR11 Supply chain/release | Partial | Hashed Python development and scanner locks, pinned actions, minimum CI permission and scans; Windows/new PostgreSQL run, frontend lock/build, runtime-only lock, immutable images, SBOM, required checks and release gate pending. |
+| SR11 Supply chain/release | Partial | Hashed Python development and scanner locks, pinned actions, minimum CI permission and scans; Windows/PostgreSQL verification complete for the code revision; frontend lock/build, runtime-only lock, immutable images, SBOM, required checks and release gate pending. |
 | SR12 Privacy lifecycle | Partial design | Synthetic test data, minimal scaffold; export, correction, deletion, consent withdrawal, retention and redacted telemetry tests. |
 | SR13 Worker reliability | Pending | Bounded retries, lease/dedupe, account/ownership check and no PII in payloads. |
 | SR14 Incident readiness | Partial design | [Incident response](docs/INCIDENT_RESPONSE.md); restricted audit logs, alerting, recovery and incident exercise pending. |
@@ -102,7 +103,7 @@ and measured verification. Do not treat design documentation as passing tests.
 
 | Phase | Status | Next tasks / exit criteria |
 |---|---|---|
-| P0 Foundation | In progress | Verify new five-job CI; finish local database acceptance and secure production configuration (environment fail-closed, TLS, secret rotation); runtime-only dependency lock and frontend npm lock/build/audit; immutable images and required checks. Confirm threat model/data inventory before auth. |
+| P0 Foundation | In progress | Five-job CI verified; finish local database acceptance and secure production configuration (environment fail-closed, TLS, secret rotation); runtime-only dependency lock and frontend npm lock/build/audit; immutable images and required checks. Confirm threat model/data inventory before auth. |
 | P1 Identity | Not started | Secure register, verify and recover; opaque sessions, logout/revocation, RBAC and owner-scoped queries; preference and account privacy endpoints; negative authorization and CSRF tests. |
 | P2 Vault | Not started | Approve currency, virtual policy and caps; ledger migration and transactions, idempotent accrual, voluntary streaks; real Postgres concurrency and reconciliation tests. |
 | P3 Commerce | Not started | Catalog/variants, cart/wishlist, server-owned quote, order/debit, cancellation/refund, receipt and tracking; integration and e2e tests. |
@@ -113,9 +114,8 @@ and measured verification. Do not treat design documentation as passing tests.
 | P8 Wellness | Not started | Neutral insights, user-defined voluntary goals/pause, privacy-safe feedback. |
 | P9 Release | Not started | Private staging, security scan and authorized penetration test, accessibility/load tests, backup restore, incident drill, exact-commit rollout and rollback; owner sign-off. |
 
-The next milestone after merging this update is to verify the new dependency
-and PostgreSQL CI results, then finish P0 production configuration and
-frontend reproducibility before implementing P1. Do not introduce business
+The next milestone after this verified dependency update is to finish P0
+production configuration and frontend reproducibility before implementing P1. Do not introduce business
 logic or public registration while foundation gates are open.
 
 ## 6. Verification history
@@ -133,9 +133,7 @@ logic or public registration while foundation gates are open.
   18 PostgreSQL tests skipped locally because no test DB was available.
 - The new CI adds Windows lock installation, unit tests and audits.
   First locked [CI run 50920286174](https://github.com/11erorr583/whim-cart-dream/actions/runs/50920286174) passed all 25 Linux foundation tests without deprecation warnings, schema drift, Bandit, and Gitleaks. The dependency audit detected advisories in the virtual environment's seeded pip 25.0.1 (including PYSEC-2026-3721); the follow-up pins pip 26.3.1 in the development lock without suppressing advisories.
-- Follow-up commit CI outcomes must be checked on [Actions](https://github.com/11erorr583/whim-cart-dream/actions)
-  (including all 25 Linux tests, no skips, no deprecation warnings, schema
-  check, scanners and Windows checks). Do not reuse the old green run as proof.
+- Follow-up [CI run 50920544010](https://github.com/11erorr583/whim-cart-dream/actions/runs/50920544010) for code revision `5ca6c4a`: **all five jobs passed**. Linux: 25 passed with no skips or deprecation warnings, Alembic no drift. Windows: seven unit tests passed, both locks installed and audited. Dependency audits on both platforms reported no known vulnerabilities; Bandit and Gitleaks passed, including synthetic probes. This status-only documentation update records that evidence; future code changes require a fresh green run.
 - No deep security scan, public deployment, frontend build or production
   acceptance has been verified by this dependency update.
 
