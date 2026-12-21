@@ -3,7 +3,7 @@
 From the repository root, ensure the private .env exists and run docker compose ps. Use docker compose up -d db if stopped. Never delete volumes to troubleshoot.
 
 From backend with the virtual environment active:
-- python -m pip install -r requirements.txt
+- python -m pip install --require-hashes --only-binary=:all: -r requirements.txt
 - python -m pytest -q
 - python -m uvicorn app.main:app --reload
 

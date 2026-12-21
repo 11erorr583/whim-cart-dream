@@ -36,7 +36,9 @@ jobs:
         with:
           python-version: '3.12'
       - name: Install dependencies
-        run: python -m pip install -r requirements.txt
+        run: |
+          python -m pip install --require-hashes --only-binary=:all: -r requirements.txt
+          python -m pip check
       - name: Provision disposable database roles
         env:
           PGPASSWORD: ci_disposable_admin
@@ -72,8 +74,19 @@ jobs:
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.12'
-      - run: python -m pip install pip-audit
-      - run: python -m pip_audit -r backend/requirements.txt
+      - name: Install locked application and security tools in separate environments
+        run: |
+          python -m venv "$RUNNER_TEMP/app-audit"
+          python -m venv "$RUNNER_TEMP/security-tools"
+          "$RUNNER_TEMP/app-audit/bin/python" -m pip install --require-hashes --only-binary=:all: -r backend/requirements.txt
+          "$RUNNER_TEMP/security-tools/bin/python" -m pip install --require-hashes --only-binary=:all: -r backend/requirements-tools.txt
+          "$RUNNER_TEMP/app-audit/bin/python" -m pip check
+          "$RUNNER_TEMP/security-tools/bin/python" -m pip check
+      - name: Audit installed application and scanner versions
+        run: |
+          app_site=$("$RUNNER_TEMP/app-audit/bin/python" -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')
+          "$RUNNER_TEMP/security-tools/bin/python" -m pip_audit --path "$app_site" --progress-spinner off
+          "$RUNNER_TEMP/security-tools/bin/python" -m pip_audit --local --progress-spinner off
   static-security:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -84,7 +97,10 @@ jobs:
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.12'
-      - run: python -m pip install bandit==1.8.6
+      - name: Install locked scanners
+        run: |
+          python -m pip install --require-hashes --only-binary=:all: -r backend/requirements-tools.txt
+          python -m pip check
       - name: Verify scanner detects unsafe code
         run: |
           printf 'eval(input())\n' > "$RUNNER_TEMP/bandit_probe.py"
@@ -94,6 +110,44 @@ jobs:
           set -e
           test "$result" -eq 1
       - run: python -m bandit -r backend/app backend/migrations -ll
+  windows-dependencies:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Install application lock and run unit tests
+        run: |
+          python -m venv "$env:RUNNER_TEMP/app-test"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $appPython = Join-Path $env:RUNNER_TEMP "app-test/Scripts/python.exe"
+          & $appPython -m pip install --require-hashes --only-binary=:all: -r requirements.txt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $appPython -m pip check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $appPython -m pytest -v tests/test_health.py tests/test_models.py tests/test_readiness.py
+      - name: Install locked security tools and audit Windows versions
+        run: |
+          python -m venv "$env:RUNNER_TEMP/security-tools"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $toolPython = Join-Path $env:RUNNER_TEMP "security-tools/Scripts/python.exe"
+          $appPython = Join-Path $env:RUNNER_TEMP "app-test/Scripts/python.exe"
+          & $toolPython -m pip install --require-hashes --only-binary=:all: -r requirements-tools.txt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $toolPython -m pip check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $appSite = & $appPython -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $toolPython -m pip_audit --path $appSite --progress-spinner off
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $toolPython -m pip_audit --local --progress-spinner off
   secret-scanning:
     runs-on: ubuntu-latest
     timeout-minutes: 10

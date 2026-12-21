@@ -1,10 +1,26 @@
 # Whim Cart Dream
-Clean rebuild of an immersive simulated retail platform. No real purchases, money or deliveries. This is a foundation, not a completed mall.
+
+Clean rebuild of an immersive simulated retail platform. No real purchases,
+money or deliveries. This is a foundation, not a completed mall.
+
+**Track development:** [Project status, PRD alignment and pending tasks](README-PROJECT-STATUS.md).
+
 ## Local development
-Python 3.12+, Node 22+, Docker (optional for local database).
-1. Run `docker compose up -d db`.
-2. In backend: `python -m venv .venv`, activate it, then `pip install -r requirements.txt` and `uvicorn app.main:app --reload`.
-3. In frontend: `npm install` then `npm run dev`. Vite proxies /api to port 8000.
-4. Backend tests: from backend run `pytest`. Frontend build: `npm run build`.
-Database container is provisioned for the next phase; the health API does not yet use it. No auth, ledger, 3D assets, sound or calls are implemented yet.
-See [roadmap](docs/ROADMAP.md) and [rebuild decisions](docs/REBUILD.md).
+
+Use CPython 3.12 (the locked and CI-tested version), Node 22+ and Docker
+for the local PostgreSQL database.
+
+1. Create a private `.env` from `.env.example`, choose distinct strong database passwords, and run `docker compose up -d db`.
+2. In `backend`, run `python -m venv .venv`, activate it, then `python -m pip install --require-hashes --only-binary=:all: -r requirements.txt` and `python -m pip check`.
+3. Follow [database security setup](docs/DATABASE_SECURITY.md) to create the separate migration/runtime roles, apply migrations and grants, and set the runtime environment variables. Do not use the administrator account for the API.
+4. From `backend`, run `python -m uvicorn app.main:app --reload`.
+5. In `frontend`, run `npm install` and `npm run dev`. Vite proxies /api to port 8000.
+6. From `backend`, run `python -m pytest -v`; frontend build: `npm run build` from `frontend`.
+
+The health endpoint checks liveness; readiness checks PostgreSQL.
+Identity tables exist, but registration, authentication, vault, commerce,
+3D assets, sound and calls are not implemented.
+
+See [dependency maintenance](docs/DEPENDENCIES.md), [roadmap](docs/ROADMAP.md),
+[requirements](docs/SRS.md) and [rebuild decisions](docs/REBUILD.md).
+No public production deployment or registration until release gates pass.

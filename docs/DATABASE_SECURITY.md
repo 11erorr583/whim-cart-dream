@@ -18,7 +18,7 @@ Enter distinct strong passwords at the prompts. In a dedicated PowerShell termin
 ```powershell
 cd backend
 .\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
+python -m pip install --require-hashes --only-binary=:all: -r requirements.txt
 $env:MIGRATION_DB_NAME = "whim_foundation"
 $env:MIGRATION_DB_USER = "whim_migrator"
 $env:MIGRATION_DB_PASSWORD = [System.Net.NetworkCredential]::new("", (Read-Host "Migration password" -AsSecureString)).Password
