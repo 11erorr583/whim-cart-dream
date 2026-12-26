@@ -81,6 +81,7 @@ jobs:
           python -m venv "$RUNNER_TEMP/app-audit"
           python -m venv "$RUNNER_TEMP/security-tools"
           python -m venv "$RUNNER_TEMP/runtime-audit"
+          "$RUNNER_TEMP/runtime-audit/bin/python" -m pip install --require-hashes --only-binary=:all: -r backend/requirements-installer.txt
           "$RUNNER_TEMP/runtime-audit/bin/python" -m pip install --require-hashes --only-binary=:all: -r backend/requirements-runtime.txt
           "$RUNNER_TEMP/runtime-audit/bin/python" -m pip check
           "$RUNNER_TEMP/app-audit/bin/python" -m pip install --require-hashes --only-binary=:all: -r backend/requirements.txt
@@ -243,25 +244,29 @@ jobs:
       - name: Resolve base digest and build a candidate image (no publishing)
         run: |
           mkdir -p "$RUNNER_TEMP/image-evidence"
-          docker pull python:3.12-slim
-          base=$(docker image inspect python:3.12-slim --format '{{index .RepoDigests 0}}')
-          [[ "$base" =~ ^(docker.io/library/)?python@sha256:[a-f0-9]{64}$ ]]
-          printf '%s\n' "$base" > "$RUNNER_TEMP/image-evidence/base-digest.txt"
-          docker build --pull --build-arg "PYTHON_BASE=$base" -t whim-foundation:ci backend
+          docker pull python:3.12-slim-bookworm
+          docker pull ubuntu/python:3.12-24.04_stable
+          builder=$(docker image inspect python:3.12-slim-bookworm --format '{{index .RepoDigests 0}}')
+          runtime=$(docker image inspect ubuntu/python:3.12-24.04_stable --format '{{index .RepoDigests 0}}')
+          [[ "$builder" =~ ^(docker.io/library/)?python@sha256:[a-f0-9]{64}$ ]]
+          [[ "$runtime" =~ ^(docker.io/)?ubuntu/python@sha256:[a-f0-9]{64}$ ]]
+          printf '%s\n' "$builder" "$runtime" > "$RUNNER_TEMP/image-evidence/base-digest.txt"
+          docker build --pull --build-arg "PYTHON_BUILDER=$builder" --build-arg "PYTHON_RUNTIME=$runtime" -t whim-foundation:ci backend
           docker image inspect whim-foundation:ci --format '{{.Id}}' > "$RUNNER_TEMP/image-evidence/image-id.txt"
       - name: Smoke-test a non-root read-only container on an isolated network
         run: |
-          docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges whim-foundation:ci python -m pip check
-          docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges whim-foundation:ci python -c 'import os,importlib.util; assert os.getuid()==10001; assert all(importlib.util.find_spec(n) is None for n in ("pytest","httpx2","bandit","pip_audit","setuptools"))'
+          docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges whim-foundation:ci -c 'import sys, os, ssl, importlib.util, psycopg, pydantic_core, sqlalchemy, alembic, uvicorn; assert sys.version_info[:2]==(3,12); assert os.getuid()==10001; assert all(importlib.util.find_spec(n) is None for n in ("pytest","httpx2","bandit","pip_audit","setuptools","pip"))'
           container=$(docker run -d --network none --read-only --tmpfs /tmp:rw,noexec,nosuid,nodev --cap-drop ALL --security-opt no-new-privileges -e WHIM_ENV=test whim-foundation:ci)
           trap 'docker rm -f "$container" >/dev/null' EXIT
           for attempt in {1..25}; do
-            if docker exec "$container" python -c 'import json,urllib.request; assert json.load(urllib.request.urlopen("http://127.0.0.1:8000/api/v1/health",timeout=3))=={"status":"ok","mode":"simulation"}'; then
+            if docker exec "$container" /usr/bin/python3.12 -c 'import json,urllib.request; assert json.load(urllib.request.urlopen("http://127.0.0.1:8000/api/v1/health",timeout=3))=={"status":"ok","mode":"simulation"}'; then
               exit 0
             fi
             sleep 1
           done
           exit 1
+      - name: Rehearse private production-mode staging with TLS and separate roles
+        run: bash backend/acceptance/run_image_staging.sh
       - name: Generate software bill of materials
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
@@ -270,6 +275,16 @@ jobs:
           output: ${{ runner.temp }}/image-evidence/sbom.cdx.json
           version: v0.77.0
           cache: false
+      - name: Verify SBOM covers OS and application dependencies
+        run: |
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          report = json.loads((Path(os.environ["RUNNER_TEMP"]) / "image-evidence/sbom.cdx.json").read_text())
+          components = report.get("components", [])
+          assert any(c.get("purl", "").startswith("pkg:deb/ubuntu/") for c in components), "Ubuntu package inventory missing"
+          assert any(c.get("name", "").lower() == "fastapi" for c in components), "Application inventory missing"
+          PY
       - name: Block high or critical image vulnerabilities
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:

@@ -299,12 +299,6 @@ opentelemetry-api==1.46.2 \
     # via
     #   -c backend/requirements.txt
     #   fastapi
-pip==26.3.1 \
-    --hash=sha256:5a08f47025d7d2502ca1434017098ba9ad26ab253cbfde8065aa4accc0d22afb \
-    --hash=sha256:ee241985dd691cdaad474d27452e5014a546fb24b174c8b6419f8b77792c6a79
-    # via
-    #   -c backend/requirements.txt
-    #   -r backend/requirements-runtime.in
 psycopg==3.3.10 \
     --hash=sha256:29583a16c32c3472839df753e4297ce1b02511b3b0204d7f8e90c53de6a1d972 \
     --hash=sha256:a0c6910e905c0bf28ece8a5c6374ecacdb21c32938dc376090add4b59b433440

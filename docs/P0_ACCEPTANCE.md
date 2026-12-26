@@ -63,9 +63,15 @@ wheel-only install and smoke-tests its absence, and updates the scanner
 to the verified Trivy v0.77.0 release. A cross-platform locked wheel download
 check for the Alpine alternative failed for pydantic-core 2.50.5; do not
 silently change the ABI or loosen locks. No finding is suppressed.
-Use the next exact-commit scan to verify setuptools removal. Any remaining
-high/critical finding still blocks release. A compatible maintained hardened
-base or upstream patched Debian packages must be evaluated before approval.
+[Follow-up run 51925690315](https://github.com/11erorr583/whim-cart-dream/actions/runs/51925690315)
+also passed 7/8 jobs. The gate still reported 54 high / 0 critical findings:
+removing installed setuptools did not remove the copy inventoried in pip's
+vendored library SBOM. The new candidate uses a separate locked installer in
+the build stage and a supported minimal Ubuntu 24.04 Python runtime. No
+vulnerabilities are ignored; CI verifies the OS and application inventory.
+The new pull request must pass all eight checks before an owner merges it.
+See [private staging and release controls](STAGING_RELEASE.md) for the
+free-only disposable rehearsal and remaining persistent staging gates.
 
 ## Reproduce the checks
 
@@ -86,8 +92,8 @@ and [operations guide](DATABASE_OPERATIONS.md) for prerequisites and safety.
 Use synthetic data only.
 
 The candidate container workflow is intentionally non-deploying. If Docker
-is available, select an independently reviewed official Python base digest,
-build `docker build --build-arg PYTHON_BASE=python@sha256:<approved-digest> -t whim-foundation:local backend`
+is available, select independently reviewed builder and runtime digests,
+build `docker build --build-arg PYTHON_BUILDER=python@sha256:<approved-builder> --build-arg PYTHON_RUNTIME=ubuntu/python@sha256:<approved-runtime> -t whim-foundation:ci backend`
 and run isolated health and dependency checks. Do not pass secrets or publish
 a candidate merely because it builds.
 
