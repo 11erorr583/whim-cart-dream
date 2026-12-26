@@ -7,6 +7,7 @@ Do not assume other interpreter versions or platforms have been tested.
 | Editable input | Generated lock | Purpose |
 |---|---|---|
 | `backend/requirements.in` | `backend/requirements.txt` | API, migrations and test dependencies |
+| `backend/requirements-runtime.in` | `backend/requirements-runtime.txt` | API and migrations only (no test/scanner dependencies) |
 | `backend/requirements-tools.in` | `backend/requirements-tools.txt` | Bandit and pip-audit, isolated from application |
 
 ## Install and verify
@@ -33,6 +34,7 @@ corresponding lock using the trusted package index:
 
 ```sh
 uv pip compile backend/requirements.in --universal --python-version 3.12 --generate-hashes --output-file backend/requirements.txt
+uv pip compile backend/requirements-runtime.in --constraint backend/requirements.txt --universal --python-version 3.12 --generate-hashes --output-file backend/requirements-runtime.txt
 uv pip compile backend/requirements-tools.in --universal --python-version 3.12 --generate-hashes --output-file backend/requirements-tools.txt
 ```
 
@@ -40,22 +42,38 @@ Use `--upgrade` only for an intentional reviewed refresh. Never edit the hashes
 by hand, disable hash verification, install unreviewed packages, or embed
 private index URLs or credentials. Inspect the diff and confirm package
 origin, supported Python version, dependency advisories and licenses.
-Install both locks in clean, separate environments with `--require-hashes
+Install all three locks in clean, separate environments with `--require-hashes
 --only-binary=:all:` and run `python -m pip check` for each.
 
 The CI audit installs the same backend lock used by tests and audits the
-installed package versions; it separately checks the scanner environment.
-CI also tests both locks on Windows, runs Bandit's harmless synthetic
+installed package versions; it separately checks the runtime-only and scanner environments.
+CI also tests the development and scanner locks on Windows, runs Bandit's harmless synthetic
 positive-control probe, and scans secrets with Gitleaks. Pytest treats
 Python and Starlette deprecation warnings as errors; the TestClient now
 uses the documented HTTPX2 path ([Starlette TestClient](https://www.starlette.io/testclient/)).
 Do not silence a warning merely to make CI pass.
 
+## Frontend and runtime image
+
+Use Node 24 for CI. From frontend, run `npm ci --ignore-scripts`,
+`npm audit --audit-level=moderate` and `npm run build`. The committed
+lock records the resolved packages and integrity hashes. Update it deliberately
+with `npm install --package-lock-only --ignore-scripts`, review the diff, then
+repeat the locked install, audit and build. Do not run `npm audit fix --force`
+or suppress advisories to make a gate pass.
+
+The runtime Dockerfile uses the runtime-only lock and requires a base reference.
+CI resolves a candidate Python 3.12 slim base to its registry digest before
+building, smoke-tests the image without a network as a non-root user, generates
+a CycloneDX SBOM and blocks high/critical vulnerabilities without ignoring
+unfixed findings. No candidate is published or deployed. Review the recorded
+base digest, scan results and SBOM before approving a release; retain the approved
+base and final registry digest for the exact released image.
+
 ## Remaining production gates
 
-Lock coverage here is backend development/test and Python security tooling,
-not a runtime-only container. The development lock also pins pip itself because the initial CI run exposed advisories in the runner-seeded installer. Still pending: a runtime-only dependency
-lock, frontend npm lock and CI build/audit, immutable container digests,
-container/SBOM scanning, reviewed vulnerability-update workflow, required
-main checks, and exact-tested-commit staging/release gates. Vulnerability
-checks detect known advisories, not every possible security issue.
+The new CI jobs require fresh successful remote execution. Windows runtime-lock
+installation is not yet separately verified. Remaining gates include the
+approved immutable release digest, reviewed vulnerability-update workflow,
+required main checks, and exact-tested-commit staging/release gates.
+Vulnerability checks identify known advisories, not every possible security issue.

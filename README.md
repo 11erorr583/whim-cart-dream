@@ -14,7 +14,7 @@ for the local PostgreSQL database.
 2. In `backend`, run `python -m venv .venv`, activate it, then `python -m pip install --require-hashes --only-binary=:all: -r requirements.txt` and `python -m pip check`.
 3. Follow [database security setup](docs/DATABASE_SECURITY.md) to create the separate migration/runtime roles, apply migrations and grants, and set the runtime environment variables. Do not use the administrator account for the API.
 4. In the backend terminal set `WHIM_ENV=development` (PowerShell: `$env:WHIM_ENV = "development"`; bash: `export WHIM_ENV=development`), then run `python -m uvicorn app.main:app --reload`.
-5. In `frontend`, run `npm install` and `npm run dev`. Vite proxies /api to port 8000.
+5. In `frontend`, run `npm ci --ignore-scripts` and `npm run dev`. Vite proxies /api to port 8000.
 6. From `backend`, run `python -m pytest -v`; frontend build: `npm run build` from `frontend`.
 
 The health endpoint checks liveness; readiness checks PostgreSQL.
@@ -23,4 +23,7 @@ Identity tables exist, but registration, authentication, vault, commerce,
 
 See [production environment policy](docs/PRODUCTION_ENVIRONMENT.md), [dependency maintenance](docs/DEPENDENCIES.md), [roadmap](docs/ROADMAP.md),
 [requirements](docs/SRS.md) and [rebuild decisions](docs/REBUILD.md).
+See [P0 acceptance and remaining production gates](docs/P0_ACCEPTANCE.md),
+[PostgreSQL TLS checks](docs/POSTGRES_TLS_ACCEPTANCE.md), and
+[database operations](docs/DATABASE_OPERATIONS.md).
 No public production deployment or registration until release gates pass.

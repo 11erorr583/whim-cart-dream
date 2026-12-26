@@ -1,0 +1,16 @@
+# Default deny: only the files needed for the runtime/migration image.
+**
+!Dockerfile
+!requirements-runtime.txt
+!app/
+!app/**
+!alembic.ini
+!migrations/
+!migrations/**
+**/__pycache__/
+**/*.pyc
+**/.env*
+**/*.pem
+**/*.key
+**/*.p12
+**/*.pfx

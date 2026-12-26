@@ -1,4 +1,4 @@
-name: Backend foundation CI
+name: Foundation CI
 on:
   push:
     branches: [main]
@@ -80,6 +80,9 @@ jobs:
         run: |
           python -m venv "$RUNNER_TEMP/app-audit"
           python -m venv "$RUNNER_TEMP/security-tools"
+          python -m venv "$RUNNER_TEMP/runtime-audit"
+          "$RUNNER_TEMP/runtime-audit/bin/python" -m pip install --require-hashes --only-binary=:all: -r backend/requirements-runtime.txt
+          "$RUNNER_TEMP/runtime-audit/bin/python" -m pip check
           "$RUNNER_TEMP/app-audit/bin/python" -m pip install --require-hashes --only-binary=:all: -r backend/requirements.txt
           "$RUNNER_TEMP/security-tools/bin/python" -m pip install --require-hashes --only-binary=:all: -r backend/requirements-tools.txt
           "$RUNNER_TEMP/app-audit/bin/python" -m pip check
@@ -87,6 +90,8 @@ jobs:
       - name: Audit installed application and scanner versions
         run: |
           app_site=$("$RUNNER_TEMP/app-audit/bin/python" -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')
+          runtime_site=$("$RUNNER_TEMP/runtime-audit/bin/python" -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')
+          "$RUNNER_TEMP/security-tools/bin/python" -m pip_audit --path "$runtime_site" --progress-spinner off
           "$RUNNER_TEMP/security-tools/bin/python" -m pip_audit --path "$app_site" --progress-spinner off
           "$RUNNER_TEMP/security-tools/bin/python" -m pip_audit --local --progress-spinner off
   static-security:
@@ -111,7 +116,7 @@ jobs:
           result=$?
           set -e
           test "$result" -eq 1
-      - run: python -m bandit -r backend/app backend/migrations -ll
+      - run: python -m bandit -r backend/app backend/migrations backend/dbops -ll
   windows-dependencies:
     runs-on: windows-latest
     timeout-minutes: 15
@@ -134,7 +139,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & $appPython -m pip check
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          & $appPython -m pytest -v tests/test_health.py tests/test_models.py tests/test_readiness.py tests/test_config.py
+          & $appPython -m pytest -v tests/test_health.py tests/test_models.py tests/test_readiness.py tests/test_config.py tests/test_dbops.py
       - name: Install locked security tools and audit Windows versions
         run: |
           python -m venv "$env:RUNNER_TEMP/security-tools"
@@ -181,3 +186,108 @@ jobs:
         run: |
           docker run --rm --network none -v "$PWD:/repo:ro" ghcr.io/gitleaks/gitleaks:v8.30.1 git --redact --log-opts="--all" /repo
           docker run --rm --network none -v "$PWD:/repo:ro" ghcr.io/gitleaks/gitleaks:v8.30.1 dir --redact /repo
+  postgres-acceptance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Install disposable fixture tooling
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y postgresql-16 postgresql-client-16 openssl age
+          echo /usr/lib/postgresql/16/bin >> "$GITHUB_PATH"
+      - name: Install locked test dependencies
+        run: |
+          python -m pip install --require-hashes --only-binary=:all: -r requirements.txt
+          python -m pip check
+      - name: Exercise trusted and rejected PostgreSQL TLS sessions
+        run: python -m acceptance.run_tls
+      - name: Rotate disposable credentials and restore encrypted fixture backup
+        run: python -m acceptance.run_recovery
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install exact locked packages and audit
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm audit --audit-level=moderate
+      - name: Typecheck and build
+        run: npm run build
+  runtime-image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Resolve base digest and build a candidate image (no publishing)
+        run: |
+          mkdir -p "$RUNNER_TEMP/image-evidence"
+          docker pull python:3.12-slim
+          base=$(docker image inspect python:3.12-slim --format '{{index .RepoDigests 0}}')
+          [[ "$base" =~ ^(docker.io/library/)?python@sha256:[a-f0-9]{64}$ ]]
+          printf '%s\n' "$base" > "$RUNNER_TEMP/image-evidence/base-digest.txt"
+          docker build --pull --build-arg "PYTHON_BASE=$base" -t whim-foundation:ci backend
+          docker image inspect whim-foundation:ci --format '{{.Id}}' > "$RUNNER_TEMP/image-evidence/image-id.txt"
+      - name: Smoke-test a non-root read-only container on an isolated network
+        run: |
+          docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges whim-foundation:ci python -m pip check
+          docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges whim-foundation:ci python -c 'import os,importlib.util; assert os.getuid()==10001; assert all(importlib.util.find_spec(n) is None for n in ("pytest","httpx2","bandit","pip_audit"))'
+          container=$(docker run -d --network none --read-only --tmpfs /tmp:rw,noexec,nosuid,nodev --cap-drop ALL --security-opt no-new-privileges -e WHIM_ENV=test whim-foundation:ci)
+          trap 'docker rm -f "$container" >/dev/null' EXIT
+          for attempt in {1..25}; do
+            if docker exec "$container" python -c 'import json,urllib.request; assert json.load(urllib.request.urlopen("http://127.0.0.1:8000/api/v1/health",timeout=3))=={"status":"ok","mode":"simulation"}'; then
+              exit 0
+            fi
+            sleep 1
+          done
+          exit 1
+      - name: Generate software bill of materials
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: whim-foundation:ci
+          format: cyclonedx
+          output: ${{ runner.temp }}/image-evidence/sbom.cdx.json
+          version: v0.70.0
+          cache: false
+      - name: Block high or critical image vulnerabilities
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: whim-foundation:ci
+          scanners: vuln
+          format: table
+          severity: HIGH,CRITICAL
+          ignore-unfixed: false
+          exit-code: '1'
+          version: v0.70.0
+          cache: false
+          skip-setup-trivy: true
+          output: ${{ runner.temp }}/image-evidence/scan.txt
+      - name: Preserve candidate digest, SBOM and scan evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: runtime-image-evidence
+          path: ${{ runner.temp }}/image-evidence/
+          if-no-files-found: error
+          retention-days: 14

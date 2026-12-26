@@ -68,7 +68,9 @@ The CA path check does not validate the certificate chain until a real
 connection. Configure the trusted CA, certificate hostname, private
 network and server-side encryption policy in staging, then test successful
 TLS and rejection of the wrong CA, hostname and plaintext-only server.
-These live acceptance tests are the next milestone.
+Run the [disposable PostgreSQL TLS checks](POSTGRES_TLS_ACCEPTANCE.md)
+to exercise both client paths locally. Keep independent staging verification
+as a release gate.
 
 ## Launch procedure — after production provisioning and approval
 
@@ -107,7 +109,7 @@ CI executes the new tests on Linux and Windows alongside existing checks.
 No real production values are necessary.
 
 **Status:** code-level startup/configuration policy implemented. Actual
-production database and CA, TLS handshake verification, server-side
+production database and CA, staging and production TLS verification, server-side
 network and privileges, secret-manager integration, automated rotation,
 backup/restore, and deployment approval remain pending.
 

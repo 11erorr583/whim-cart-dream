@@ -95,6 +95,8 @@ def _reject_foreign_credentials(prefix: str) -> None:
     prohibited = (
         f"{other}_PASSWORD", f"{other}_PASSWORD_FILE",
         "POSTGRES_PASSWORD", "POSTGRES_PASSWORD_FILE", "DATABASE_URL",
+        "BACKUP_DB_PASSWORD", "BACKUP_DB_PASSWORD_FILE",
+        "RECOVERY_DB_PASSWORD", "RECOVERY_DB_PASSWORD_FILE",
     )
     for name in prohibited:
         if os.getenv(name):
