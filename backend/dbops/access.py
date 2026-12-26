@@ -69,7 +69,12 @@ def session(db):
 
 
 def safe_output(path):
-    require(path.is_absolute() and not path.resolve().is_relative_to(Path(__file__).resolve().parents[2]),
+    # Source checkouts have a backend directory under the repository; the
+    # maintenance image copies only backend contents into /app. In the
+    # latter case parents[2] is /, which would incorrectly ban every mount.
+    backend = Path(__file__).resolve().parents[1]
+    checkout = backend.parent if backend.name == "backend" else backend
+    require(path.is_absolute() and not path.resolve().is_relative_to(checkout),
             "use an absolute output path outside the checkout")
     require(os.name == "nt" or not path.parent.stat().st_mode & 0o077,
             "output needs a private directory")

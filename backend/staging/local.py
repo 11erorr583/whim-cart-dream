@@ -46,6 +46,8 @@ def run(*args, data=None, timeout=180, maintenance=False):
                 b"REFUSED session policy failed": "session policy failed",
                 b"REFUSED invalid or unchanged candidate": "invalid or unchanged rotation candidate",
                 b"REFUSED use a private file": "private file policy",
+                b"REFUSED use an absolute output path outside the checkout": "backup output location policy",
+                b"REFUSED output needs a private directory": "backup directory privacy policy",
                 b"REFUSED backup or encryption failed": "backup or encryption failure",
                 b"REFUSED backup account has write privileges": "backup permissions",
                 b"REFUSED unsupported schema, review recovery policy": "unexpected schema",
