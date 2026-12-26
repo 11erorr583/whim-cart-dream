@@ -11,6 +11,13 @@ RUN python -m venv /opt/build-env \
     && PYTHONPATH=/opt/runtime /opt/build-env/bin/python -m pip check
 
 FROM ${PYTHON_RUNTIME} AS runtime
+# Use the supported Ubuntu package database so the scanner sees every
+# distributed OS package. Do not copy a partial base or remove dpkg metadata.
+RUN apt-get update \
+    && apt-get upgrade -y \
+    && apt-get install -y --no-install-recommends python3.12 ca-certificates libstdc++6 \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/*
 ENV PYTHONPATH=/opt/runtime \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1

@@ -245,11 +245,11 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/image-evidence"
           docker pull python:3.12-slim-bookworm
-          docker pull ubuntu/python:3.12-24.04_stable
+          docker pull ubuntu:24.04
           builder=$(docker image inspect python:3.12-slim-bookworm --format '{{index .RepoDigests 0}}')
-          runtime=$(docker image inspect ubuntu/python:3.12-24.04_stable --format '{{index .RepoDigests 0}}')
+          runtime=$(docker image inspect ubuntu:24.04 --format '{{index .RepoDigests 0}}')
           [[ "$builder" =~ ^(docker.io/library/)?python@sha256:[a-f0-9]{64}$ ]]
-          [[ "$runtime" =~ ^(docker.io/)?ubuntu/python@sha256:[a-f0-9]{64}$ ]]
+          [[ "$runtime" =~ ^(docker.io/library/)?ubuntu@sha256:[a-f0-9]{64}$ ]]
           printf '%s\n' "$builder" "$runtime" > "$RUNNER_TEMP/image-evidence/base-digest.txt"
           docker build --pull --build-arg "PYTHON_BUILDER=$builder" --build-arg "PYTHON_RUNTIME=$runtime" -t whim-foundation:ci backend
           docker image inspect whim-foundation:ci --format '{{.Id}}' > "$RUNNER_TEMP/image-evidence/image-id.txt"
@@ -282,7 +282,8 @@ jobs:
           from pathlib import Path
           report = json.loads((Path(os.environ["RUNNER_TEMP"]) / "image-evidence/sbom.cdx.json").read_text())
           components = report.get("components", [])
-          assert any(c.get("purl", "").startswith("pkg:deb/ubuntu/") for c in components), "Ubuntu package inventory missing"
+          os_names = {c.get("name") for c in components if c.get("purl", "").startswith("pkg:deb/ubuntu/")}
+          assert {"libc6", "python3.12", "libssl3t64"} <= os_names, "Ubuntu package inventory incomplete"
           assert any(c.get("name", "").lower() == "fastapi" for c in components), "Application inventory missing"
           PY
       - name: Block high or critical image vulnerabilities

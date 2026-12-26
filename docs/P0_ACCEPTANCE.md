@@ -67,8 +67,15 @@ silently change the ABI or loosen locks. No finding is suppressed.
 also passed 7/8 jobs. The gate still reported 54 high / 0 critical findings:
 removing installed setuptools did not remove the copy inventoried in pip's
 vendored library SBOM. The new candidate uses a separate locked installer in
-the build stage and a supported minimal Ubuntu 24.04 Python runtime. No
-vulnerabilities are ignored; CI verifies the OS and application inventory.
+the build stage and a supported Ubuntu 24.04 Python runtime. No vulnerabilities are ignored;
+CI verifies the OS and application inventory. The first Ubuntu candidate
+([run 51930971252](https://github.com/11erorr583/whim-cart-dream/actions/runs/51930971252))
+passed the private production-mode container rehearsal and seven jobs, but
+the SBOM lacked Ubuntu package inventory despite recognizing the OS.
+The coverage gate correctly failed before vulnerability scanning. Trivy
+does not currently reliably inventory native Chisel manifests; rather
+than claiming a false clean scan, the replacement uses Ubuntu 24.04 with
+its complete dpkg metadata and security updates.
 The new pull request must pass all eight checks before an owner merges it.
 See [private staging and release controls](STAGING_RELEASE.md) for the
 free-only disposable rehearsal and remaining persistent staging gates.
@@ -93,7 +100,7 @@ Use synthetic data only.
 
 The candidate container workflow is intentionally non-deploying. If Docker
 is available, select independently reviewed builder and runtime digests,
-build `docker build --build-arg PYTHON_BUILDER=python@sha256:<approved-builder> --build-arg PYTHON_RUNTIME=ubuntu/python@sha256:<approved-runtime> -t whim-foundation:ci backend`
+build `docker build --build-arg PYTHON_BUILDER=python@sha256:<approved-builder> --build-arg PYTHON_RUNTIME=ubuntu@sha256:<approved-runtime> -t whim-foundation:ci backend`
 and run isolated health and dependency checks. Do not pass secrets or publish
 a candidate merely because it builds.
 

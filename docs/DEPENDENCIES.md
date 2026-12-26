@@ -66,7 +66,8 @@ or suppress advisories to make a gate pass.
 
 The runtime Dockerfile uses the runtime-only lock and requires a base reference.
 CI resolves both the official Python 3.12 Bookworm builder and Canonical
-Ubuntu 24.04 Python 3.12 runtime to registry digests before building. The
+Ubuntu 24.04 LTS base to registry digests before building; the latter installs
+its maintained CPython 3.12 packages and retains the full OS package database. The
 installer and its vendored dependencies remain outside the runtime, then CI smoke-tests the image without a network as a non-root user, rehearses production-mode TLS on a private network, generates
 a CycloneDX SBOM with OS and application package coverage and blocks high/critical vulnerabilities without ignoring
 unfixed findings. No candidate is published or deployed. Review the recorded
