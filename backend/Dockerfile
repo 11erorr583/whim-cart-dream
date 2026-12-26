@@ -32,3 +32,19 @@ HEALTHCHECK --interval=15s --timeout=4s --start-period=10s --retries=3 \
     CMD ["/usr/bin/python3.12", "-c", "import urllib.request; r=urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health',timeout=3); assert r.status==200"]
 ENTRYPOINT ["/usr/bin/python3.12"]
 CMD ["-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--lifespan", "on"]
+
+# Separate operator-only image; never ship backup tools or recovery credentials
+# in the web runtime. CI builds/scans both images.
+FROM runtime AS maintenance
+USER root
+RUN apt-get update \
+    && apt-get upgrade -y \
+    && apt-get install -y --no-install-recommends postgresql-client-16 age \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/*
+COPY dbops/ dbops/
+COPY sql/ sql/
+USER 10001:10001
+CMD ["-m", "dbops", "--help"]
+
+FROM runtime AS final

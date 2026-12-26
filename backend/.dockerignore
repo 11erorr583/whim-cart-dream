@@ -8,6 +8,10 @@
 !alembic.ini
 !migrations/
 !migrations/**
+!dbops/
+!dbops/**
+!sql/
+!sql/**
 **/__pycache__/
 **/*.pyc
 **/.env*

@@ -117,7 +117,7 @@ jobs:
           result=$?
           set -e
           test "$result" -eq 1
-      - run: python -m bandit -r backend/app backend/migrations backend/dbops -ll
+      - run: python -m bandit -r backend/app backend/migrations backend/dbops backend/staging -ll
   windows-dependencies:
     runs-on: windows-latest
     timeout-minutes: 15
@@ -252,6 +252,14 @@ jobs:
           [[ "$runtime" =~ ^(docker.io/library/)?ubuntu@sha256:[a-f0-9]{64}$ ]]
           printf '%s\n' "$builder" "$runtime" > "$RUNNER_TEMP/image-evidence/base-digest.txt"
           docker build --pull --build-arg "PYTHON_BUILDER=$builder" --build-arg "PYTHON_RUNTIME=$runtime" -t whim-foundation:ci backend
+          docker build --target maintenance --build-arg "PYTHON_BUILDER=$builder" --build-arg "PYTHON_RUNTIME=$runtime" -t whim-maintenance:ci backend
+          docker image inspect whim-maintenance:ci --format '{{.Id}}' > "$RUNNER_TEMP/image-evidence/maintenance-image-id.txt"
+          docker pull postgres:16-alpine
+          db=$(docker image inspect postgres:16-alpine --format '{{index .RepoDigests 0}}')
+          [[ "$db" =~ ^(docker.io/library/)?postgres@sha256:[a-f0-9]{64}$ ]]
+          printf '%s\n' "$db" > "$RUNNER_TEMP/image-evidence/postgres-digest.txt"
+          echo "STAGING_POSTGRES_DIGEST=$db" >> "$GITHUB_ENV"
+          docker run --rm --network none --entrypoint postgres "$db" --version > "$RUNNER_TEMP/image-evidence/postgres-version.txt"
           docker image inspect whim-foundation:ci --format '{{.Id}}' > "$RUNNER_TEMP/image-evidence/image-id.txt"
       - name: Smoke-test a non-root read-only container on an isolated network
         run: |
@@ -299,6 +307,26 @@ jobs:
           cache: false
           skip-setup-trivy: true
           output: ${{ runner.temp }}/image-evidence/scan.txt
+      - name: Scan operator and PostgreSQL staging images
+        run: |
+          trivy image --format cyclonedx --output "$RUNNER_TEMP/image-evidence/maintenance-sbom.cdx.json" whim-maintenance:ci
+          trivy image --format cyclonedx --output "$RUNNER_TEMP/image-evidence/postgres-sbom.cdx.json" "$STAGING_POSTGRES_DIGEST"
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          base = Path(os.environ["RUNNER_TEMP"]) / "image-evidence"
+          ops, pg = (json.loads((base / x).read_text())["components"] for x in
+               ("maintenance-sbom.cdx.json", "postgres-sbom.cdx.json"))
+          assert any(c.get("purl","").startswith("pkg:deb/ubuntu/") and c.get("name")=="postgresql-client-16" for c in ops)
+          assert any(c.get("purl","").startswith("pkg:apk/alpine/") for c in pg)
+          PY
+          trivy image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed=false --exit-code 1 --format table --output "$RUNNER_TEMP/image-evidence/maintenance-scan.txt" whim-maintenance:ci
+          trivy image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed=false --exit-code 1 --format table --output "$RUNNER_TEMP/image-evidence/postgres-scan.txt" "$STAGING_POSTGRES_DIGEST"
+      - name: Rehearse encrypted persistent staging lifecycle on private network
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y age
+          bash backend/acceptance/run_local_staging.sh
       - name: Preserve candidate digest, SBOM and scan evidence
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6

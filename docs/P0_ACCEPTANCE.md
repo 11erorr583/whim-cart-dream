@@ -127,8 +127,7 @@ a candidate merely because it builds.
 
 ## Stop gates before P0 completion
 
-- [ ] All eight new CI jobs green at the exact integrated revision, with no
-  suppressed security findings. Review any failure before proceeding.
+- [x] PR #3 exact HEAD and merged main `257a87d` passed all eight checks. [Merged-main run 51947417248](https://github.com/11erorr583/whim-cart-dream/actions/runs/51947417248); review every subsequent revision.
 - [ ] Owner approved free-only budget, no paid services or billing setup.
   Select and approve actual hosting, geographic/data boundaries and staging
   scope. Establish dedicated private PostgreSQL, separate roles, TLS with
@@ -138,13 +137,12 @@ a candidate merely because it builds.
   actual staged rotation and restore in an approved maintenance window.
 - [ ] Record approved immutable release base and final image digests; review
   SBOM and image scans. No production registry or release is configured here.
-- [ ] Owner approved temporary branches, reviewed PRs and required checks.
-  Configure and verify main protection with all eight checks, up-to-date
-  branches and no bypass; see STAGING_RELEASE.md. Main is still unprotected
-  at the time of preparing this pull request.
+- [x] Owner created main protection; GitHub branch metadata confirmed all eight required checks with enforcement for everyone. PR #3 merged after green CI. Detailed strict/no-bypass options are owner-managed, not independently readable through the integration.
 - [ ] Review threat model and data inventory, and verify the exact resulting
   foundation revision before promoting the local account prototype.
 
 The new tests and runbooks are not a claim that production infrastructure has
 been created, that a real backup has been taken, or that all P0 exit criteria
 have passed.
+
+Owner chose free local laptop staging on 26 December 2026. See [LOCAL_STAGING.md](LOCAL_STAGING.md) for the persistent staging kit and actual host acceptance gates. Automated rehearsal on a disposable runner is not persistent owner-host acceptance.

@@ -3,7 +3,7 @@
 **Last reviewed:** 26 December 2026 (Pakistan time)
 **Reviewed baseline:** [`2687fd8`](https://github.com/11erorr583/whim-cart-dream/commit/2687fd800ac0d4124c8aa46ff8e42ac151438630), main before P0 integration
 **Verified foundation code revision:** [`9a0f6c6`](https://github.com/11erorr583/whim-cart-dream/commit/9a0f6c65030c51be43e7401c89a6eb6cbb9c7221), [CI run 50922984184](https://github.com/11erorr583/whim-cart-dream/actions/runs/50922984184) (all five jobs passed).  
-**Current stage:** P0 — foundation hardening; checked [PR #3](https://github.com/11erorr583/whim-cart-dream/pull/3) for runtime image and private staging rehearsal, merge and persistent infrastructure acceptance outstanding; **not production-ready**. See [P0 acceptance](docs/P0_ACCEPTANCE.md).
+**Current stage:** P0 — foundation hardening; checked [PR #3](https://github.com/11erorr583/whim-cart-dream/pull/3) for runtime image and private staging rehearsal, PR #3 merged; owner-host persistent infrastructure acceptance outstanding; **not production-ready**. See [P0 acceptance](docs/P0_ACCEPTANCE.md).
 
 This is a living progress register, not a substitute for the requirements.
 The product baseline is [ROADMAP.md](docs/ROADMAP.md) (product requirements)
@@ -116,7 +116,7 @@ and measured verification. Do not treat design documentation as passing tests.
 | P8 Wellness | Not started | Neutral insights, user-defined voluntary goals/pause, privacy-safe feedback. |
 | P9 Release | Not started | Private staging, security scan and authorized penetration test, accessibility/load tests, backup restore, incident drill, exact-commit rollout and rollback; owner sign-off. |
 
-The Ubuntu candidate passed all eight CI jobs and the full-inventory image scan. The immediate next milestone is to enforce protected main settings, review fresh exact-HEAD checks, and merge PR #3.
+PR #3 merged at `257a87d`; [main CI run 51947417248](https://github.com/11erorr583/whim-cart-dream/actions/runs/51947417248) passed all eight required checks. The owner configured required checks for protected main, and selected free local laptop staging. The next milestone is review and verification of the [local staging kit](docs/LOCAL_STAGING.md) on the actual encrypted host.
 Provision staging infrastructure only on verified zero-cost infrastructure with owner-approved provider and data policy. Do not activate billing or a paid trial. The disposable private Docker rehearsal verifies the production-mode API, migrations and TLS without persistent hosting; see [staging and release controls](docs/STAGING_RELEASE.md). Do not enable public registration or production
 business logic while foundation gates are open.
 
