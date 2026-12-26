@@ -3,7 +3,7 @@
 **Last reviewed:** 26 December 2026 (Pakistan time)
 **Reviewed baseline:** [`2687fd8`](https://github.com/11erorr583/whim-cart-dream/commit/2687fd800ac0d4124c8aa46ff8e42ac151438630), main before P0 integration
 **Verified foundation code revision:** [`9a0f6c6`](https://github.com/11erorr583/whim-cart-dream/commit/9a0f6c65030c51be43e7401c89a6eb6cbb9c7221), [CI run 50922984184](https://github.com/11erorr583/whim-cart-dream/actions/runs/50922984184) (all five jobs passed).  
-**Current stage:** P0 — foundation hardening; expanded code and CI gates, remote and infrastructure acceptance outstanding; **not production-ready**. See [P0 acceptance](docs/P0_ACCEPTANCE.md).
+**Current stage:** P0 — foundation hardening; checked [PR #3](https://github.com/11erorr583/whim-cart-dream/pull/3) for runtime image and private staging rehearsal, merge and persistent infrastructure acceptance outstanding; **not production-ready**. See [P0 acceptance](docs/P0_ACCEPTANCE.md).
 
 This is a living progress register, not a substitute for the requirements.
 The product baseline is [ROADMAP.md](docs/ROADMAP.md) (product requirements)
@@ -116,9 +116,8 @@ and measured verification. Do not treat design documentation as passing tests.
 | P8 Wellness | Not started | Neutral insights, user-defined voluntary goals/pause, privacy-safe feedback. |
 | P9 Release | Not started | Private staging, security scan and authorized penetration test, accessibility/load tests, backup restore, incident drill, exact-commit rollout and rollback; owner sign-off. |
 
-The immediate next milestone is to resolve the blocking runtime image findings and obtain fresh green CI for the exact integrated P0 revision.
-Provision and verify staging infrastructure only with owner-approved provider,
-budget and data policy. Do not enable public registration or production
+The Ubuntu candidate passed all eight CI jobs and the full-inventory image scan. The immediate next milestone is to enforce protected main settings, review fresh exact-HEAD checks, and merge PR #3.
+Provision staging infrastructure only on verified zero-cost infrastructure with owner-approved provider and data policy. Do not activate billing or a paid trial. The disposable private Docker rehearsal verifies the production-mode API, migrations and TLS without persistent hosting; see [staging and release controls](docs/STAGING_RELEASE.md). Do not enable public registration or production
 business logic while foundation gates are open.
 
 ## 6. Verification history
@@ -154,12 +153,22 @@ business logic while foundation gates are open.
   image scan blocked release (53 OS and one inherited setuptools high
   findings, zero critical; OS fixes not listed). Follow-up removes unused
   setuptools and updates Trivy; fresh CI needed. See [P0 acceptance](docs/P0_ACCEPTANCE.md).
+- [PR #3 first run 51930971252](https://github.com/11erorr583/whim-cart-dream/actions/runs/51930971252) passed seven jobs and the candidate image
+  build, no-pip non-root smoke test and isolated production-mode TLS/migration/readiness
+  rehearsal. The SBOM OS coverage check failed because Trivy does not recognize
+  the Chisel inventory. The replacement Ubuntu runtime retains the whole package
+  database. [Run 51931177311](https://github.com/11erorr583/whim-cart-dream/actions/runs/51931177311)
+  on `9762a2f` passed all eight jobs, 115 Linux and 97 Windows tests, TLS 10/10,
+  encrypted recovery, production-mode rehearsal and scan of the full OS and
+  Python inventory with 0 HIGH/CRITICAL findings and no suppressed advisories.
+  See [evidence](docs/P0_ACCEPTANCE.md). The subsequent documentation revision
+  needs fresh exact-HEAD checks; this is not a persistent deployment.
 - No deep security scan, public deployment or production acceptance has been
   verified by this integration.
 
 ## 7. Decisions needed before release
 
-Owner approval is needed for currency/budget/streak amounts and caps,
+The owner approved temporary reviewed branches with required CI checks and free-only hosting (no billing setup) on 26 December 2026. Actual staging host, data boundaries and branch-protection settings still need verification. Owner approval is needed for currency/budget/streak amounts and caps,
 retention and privacy notice, target devices and accessibility targets,
 asset licensing/budget, hosting/database/backup budget, pilot scope and
 optional telephone provider/region/quota. Provisional amounts in the SRS

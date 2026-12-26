@@ -1,31 +1,34 @@
-# Use an approved, immutable official Python base digest for both stages.
-# CI resolves and records a candidate digest; release must approve that digest.
-ARG PYTHON_BASE
-FROM ${PYTHON_BASE} AS clean-base
-# setuptools is inherited from the official base but not needed with wheel-only
-# installs or in the runtime. Remove it instead of ignoring its advisory.
-RUN python -m pip uninstall --yes setuptools \
-    && python -c "import importlib.util; assert importlib.util.find_spec('setuptools') is None"
-
-FROM clean-base AS build
+# CI resolves both supported bases to immutable digests and records them.
+ARG PYTHON_BUILDER
+ARG PYTHON_RUNTIME
+FROM ${PYTHON_BUILDER} AS build
 WORKDIR /build
-COPY requirements-runtime.txt .
-RUN python -m venv /opt/venv \
-    && /opt/venv/bin/python -m pip install --no-cache-dir --require-hashes --only-binary=:all: -r requirements-runtime.txt \
-    && /opt/venv/bin/python -m pip check
+COPY requirements-installer.txt requirements-runtime.txt ./
+# The installer (including its vendored libraries) stays in the build stage.
+RUN python -m venv /opt/build-env \
+    && /opt/build-env/bin/python -m pip install --no-cache-dir --require-hashes --only-binary=:all: -r requirements-installer.txt \
+    && /opt/build-env/bin/python -m pip install --no-cache-dir --require-hashes --only-binary=:all: --target /opt/runtime -r requirements-runtime.txt \
+    && PYTHONPATH=/opt/runtime /opt/build-env/bin/python -m pip check
 
-FROM clean-base AS runtime
-ENV PATH="/opt/venv/bin:$PATH" \
+FROM ${PYTHON_RUNTIME} AS runtime
+# Use the supported Ubuntu package database so the scanner sees every
+# distributed OS package. Do not copy a partial base or remove dpkg metadata.
+RUN apt-get update \
+    && apt-get upgrade -y \
+    && apt-get install -y --no-install-recommends python3.12 ca-certificates libstdc++6 \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/*
+ENV PYTHONPATH=/opt/runtime \
     PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1 \
-    PIP_DISABLE_PIP_VERSION_CHECK=1
+    PYTHONUNBUFFERED=1
 WORKDIR /app
-COPY --from=build /opt/venv /opt/venv
+COPY --from=build /opt/runtime /opt/runtime
 COPY app/ app/
 COPY alembic.ini .
 COPY migrations/ migrations/
 USER 10001:10001
 EXPOSE 8000
 HEALTHCHECK --interval=15s --timeout=4s --start-period=10s --retries=3 \
-    CMD ["python", "-c", "import urllib.request; r=urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health',timeout=3); assert r.status==200"]
-CMD ["python", "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--lifespan", "on"]
+    CMD ["/usr/bin/python3.12", "-c", "import urllib.request; r=urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health',timeout=3); assert r.status==200"]
+ENTRYPOINT ["/usr/bin/python3.12"]
+CMD ["-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--lifespan", "on"]

@@ -2,6 +2,7 @@
 **
 !Dockerfile
 !requirements-runtime.txt
+!requirements-installer.txt
 !app/
 !app/**
 !alembic.ini

@@ -8,6 +8,7 @@ Do not assume other interpreter versions or platforms have been tested.
 |---|---|---|
 | `backend/requirements.in` | `backend/requirements.txt` | API, migrations and test dependencies |
 | `backend/requirements-runtime.in` | `backend/requirements-runtime.txt` | API and migrations only (no test/scanner dependencies) |
+| `backend/requirements-installer.in` | `backend/requirements-installer.txt` | Locked build-stage pip only; absent from runtime image |
 | `backend/requirements-tools.in` | `backend/requirements-tools.txt` | Bandit and pip-audit, isolated from application |
 
 ## Install and verify
@@ -35,6 +36,7 @@ corresponding lock using the trusted package index:
 ```sh
 uv pip compile backend/requirements.in --universal --python-version 3.12 --generate-hashes --output-file backend/requirements.txt
 uv pip compile backend/requirements-runtime.in --constraint backend/requirements.txt --universal --python-version 3.12 --generate-hashes --output-file backend/requirements-runtime.txt
+uv pip compile backend/requirements-installer.in --constraint backend/requirements.txt --universal --python-version 3.12 --generate-hashes --output-file backend/requirements-installer.txt
 uv pip compile backend/requirements-tools.in --universal --python-version 3.12 --generate-hashes --output-file backend/requirements-tools.txt
 ```
 
@@ -42,7 +44,7 @@ Use `--upgrade` only for an intentional reviewed refresh. Never edit the hashes
 by hand, disable hash verification, install unreviewed packages, or embed
 private index URLs or credentials. Inspect the diff and confirm package
 origin, supported Python version, dependency advisories and licenses.
-Install all three locks in clean, separate environments with `--require-hashes
+Install the development, runtime and tool locks in clean, separate environments with `--require-hashes
 --only-binary=:all:` and run `python -m pip check` for each.
 
 The CI audit installs the same backend lock used by tests and audits the
@@ -63,16 +65,18 @@ repeat the locked install, audit and build. Do not run `npm audit fix --force`
 or suppress advisories to make a gate pass.
 
 The runtime Dockerfile uses the runtime-only lock and requires a base reference.
-CI resolves a candidate Python 3.12 slim base to its registry digest before
-building, smoke-tests the image without a network as a non-root user, generates
-a CycloneDX SBOM and blocks high/critical vulnerabilities without ignoring
+CI resolves both the official Python 3.12 Bookworm builder and Canonical
+Ubuntu 24.04 LTS base to registry digests before building; the latter installs
+its maintained CPython 3.12 packages and retains the full OS package database. The
+installer and its vendored dependencies remain outside the runtime, then CI smoke-tests the image without a network as a non-root user, rehearses production-mode TLS on a private network, generates
+a CycloneDX SBOM with OS and application package coverage and blocks high/critical vulnerabilities without ignoring
 unfixed findings. No candidate is published or deployed. Review the recorded
 base digest, scan results and SBOM before approving a release; retain the approved
 base and final registry digest for the exact released image.
 
 ## Remaining production gates
 
-The new CI jobs require fresh successful remote execution. Windows runtime-lock
+Full-inventory candidate CI passed on 9762a2f; each new HEAD still requires fresh successful remote execution. Windows runtime-lock
 installation is not yet separately verified. Remaining gates include the
 approved immutable release digest, reviewed vulnerability-update workflow,
 required main checks, and exact-tested-commit staging/release gates.
