@@ -39,7 +39,7 @@ python3 staging/local.py up "$state" --vault-key "$base/vault" --backup-role-key
 test "$(docker exec --user postgres "$stage-db" psql -h /run/whim-tls -X -At -U whim_stage_admin -d whim_production -c "SELECT count(*) FROM users WHERE id='$uid'")" = 1
 echo 'PASS: staging row persists across container recreation'
 python3 staging/local.py rotate-runtime "$state" --vault-key "$base/vault"
-result=$(python3 staging/local.py backup "$state" --backup-role-key "$base/backup-role" --backup-role-key "$base/backup-role" --backup-dir "$base/backups")
+result=$(python3 staging/local.py backup "$state" --backup-role-key "$base/backup-role" --backup-dir "$base/backups")
 printf '%s\n' "$result"
 name=$(printf '%s\n' "$result" | sed -n 's/^Encrypted archive: //p')
 digest=$(printf '%s\n' "$result" | sed -n 's/^SHA256 //p')

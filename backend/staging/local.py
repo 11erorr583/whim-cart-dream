@@ -32,12 +32,40 @@ def require(condition, message):
         raise StageError(message)
 
 
-def run(*args, data=None, timeout=180):
+def run(*args, data=None, timeout=180, maintenance=False):
     # No shell, no raw diagnostics from tools that may handle secret material.
     result = subprocess.run(args, input=data, stdout=subprocess.PIPE,
-                            stderr=subprocess.DEVNULL, timeout=timeout, check=False)
+                            stderr=subprocess.PIPE if maintenance else subprocess.DEVNULL, timeout=timeout, check=False)
     if result.returncode:
         label = Path(args[0]).name + (" " + args[1] if args[0] == "docker" else "")
+        # Only emit exact preapproved diagnostics; never relay child logs.
+        if maintenance:
+            known = {
+                b"REFUSED drain all sessions for this role first": "existing role session",
+                b"REFUSED retired credential rejection inconclusive": "retired credential rejection inconclusive",
+                b"REFUSED session policy failed": "session policy failed",
+                b"REFUSED invalid or unchanged candidate": "invalid or unchanged rotation candidate",
+                b"REFUSED use a private file": "private file policy",
+                b"REFUSED backup or encryption failed": "backup or encryption failure",
+                b"REFUSED backup account has write privileges": "backup permissions",
+                b"REFUSED unsupported schema, review recovery policy": "unexpected schema",
+                b"REFUSED restore failed, keep target isolated": "restore failure",
+                b"REFUSED target must be empty, isolated and closed to runtime": "recovery isolation",
+                b"FAILED rotate OperationalError": "rotation connection failed",
+                b"FAILED rotate AttributeError": "rotation library capability",
+                b"FAILED rotate TypeError": "rotation library argument",
+                b"FAILED rotate InsufficientPrivilege": "rotation privilege",
+                b"FAILED rotate UndefinedFunction": "rotation SQL function",
+                b"FAILED backup PermissionError": "backup filesystem permission",
+                b"FAILED backup OperationalError": "backup connection failure",
+                b"FAILED backup FileNotFoundError": "backup file missing",
+                b"FAILED restore OperationalError": "restore connection failure",
+                b"Missing or invalid private role file": "role file policy",
+                b"Unexpected credential environment": "credential environment policy",
+            }
+            for line in result.stderr.splitlines():
+                if line in known:
+                    raise StageError(known[line])
         raise StageError(f"{label} operation failed (status {result.returncode})")
     return result.stdout
 
@@ -254,7 +282,7 @@ def bootstrap(root, stage, tmp):
 def run_job(meta, stage, root, secret, role, *args, ops=False, extra=(), recovery_db=DB):
     options, prefix = common(stage, root, secret, role, recovery_db=recovery_db)
     return docker("run", "--rm", *options, *extra, meta["ops" if ops else "app"],
-                  "-m", "app.secret_entry", prefix, *args)
+                  "-m", "app.secret_entry", prefix, *args, maintenance=ops)
 
 
 def start_api(meta, stage, root, work):
@@ -386,6 +414,15 @@ def rotate(root, meta, key):
         encrypt(new.read_bytes(), meta["vault"], pending)
         remove_container(stage, "-api")
         work = runtime_dir(root)
+        # Wait for server-side teardown of the stopped worker and probe sessions.
+        # Never retry a password-changing job because commit status could be unknown.
+        for _ in range(20):
+            if pg(root, stage, "-d", DB, "-Atc",
+                  "SELECT count(*) FROM pg_stat_activity WHERE usename='whim_runtime'").strip() == b"0":
+                break
+            time.sleep(1)
+        else:
+            raise StageError("runtime sessions did not drain")
         run_job(meta, stage, root, work / "runtime", "runtime", "-m", "dbops", "rotate", "runtime",
                 "/pending", extra=bind(new, "/pending"), ops=True)
         # Keep encrypted pending on any earlier failure; never automatically roll back.
