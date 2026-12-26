@@ -1,6 +1,7 @@
 # Default deny: only the files needed for the runtime/migration image.
 **
 !Dockerfile
+!Dockerfile.railway-db
 !requirements-runtime.txt
 !requirements-installer.txt
 !app/
@@ -8,6 +9,13 @@
 !alembic.ini
 !migrations/
 !migrations/**
+!dbops/
+!dbops/**
+!sql/
+!sql/**
+!staging/
+!staging/db_entry.sh
+!staging/railway_db.sh
 **/__pycache__/
 **/*.pyc
 **/.env*

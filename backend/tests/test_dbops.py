@@ -92,3 +92,25 @@ def test_cli_suppresses_driver_errors(reader, monkeypatch, capsys, tmp_path):
     result = capsys.readouterr()
     assert reader.password not in result.err + result.out
     assert "RuntimeError" in result.err
+
+
+@pytest.mark.parametrize("layout", ["checkout", "image"])
+def test_safe_output_distinguishes_source_tree_from_private_mount(tmp_path, monkeypatch, layout):
+    root = tmp_path / ("repo" if layout == "checkout" else "app")
+    backend = root / "backend" if layout == "checkout" else root
+    source = backend / "dbops" / "access.py"
+    source.parent.mkdir(parents=True)
+    source.touch()
+    monkeypatch.setattr(access, "__file__", str(source))
+    mount = tmp_path / "archives"
+    mount.mkdir(mode=0o700)
+    mount.chmod(0o700)
+    access.safe_output(mount / "snapshot.dump.age")
+    with pytest.raises(access.Refused, match="outside the checkout"):
+        access.safe_output(backend / "snapshot.dump.age")
+    with pytest.raises(access.Refused, match="outside the checkout"):
+        access.safe_output(root / "snapshot.dump.age")
+    if os.name != "nt":
+        mount.chmod(0o755)
+        with pytest.raises(access.Refused, match="private directory"):
+            access.safe_output(mount / "snapshot.dump.age")
