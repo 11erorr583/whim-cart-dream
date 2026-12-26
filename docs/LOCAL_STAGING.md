@@ -35,17 +35,17 @@ Docker bind mounts and Docker Desktop are not verified by this workflow.
 
 From the exact tested main checkout; first review the latest Foundation CI
 run. Build with resolved registry digests and scan **all** images locally.
-The runtime and operator images use different Dockerfile targets.
+The runtime, operator and database images use different Dockerfile targets. The first PR attempt rejected the official Alpine database image (3 Alpine and 30 Go binary HIGH findings); database image now uses maintained Ubuntu PostgreSQL packages and no gosu.
 
 ```bash
 docker pull python:3.12-slim-bookworm
 docker pull ubuntu:24.04
-docker pull postgres:16-alpine
 builder=$(docker image inspect python:3.12-slim-bookworm --format '{{index .RepoDigests 0}}')
 runtime=$(docker image inspect ubuntu:24.04 --format '{{index .RepoDigests 0}}')
-db=$(docker image inspect postgres:16-alpine --format '{{index .RepoDigests 0}}')
 docker build --build-arg "PYTHON_BUILDER=$builder" --build-arg "PYTHON_RUNTIME=$runtime" -t whim-local-api backend
 docker build --target maintenance --build-arg "PYTHON_BUILDER=$builder" --build-arg "PYTHON_RUNTIME=$runtime" -t whim-local-ops backend
+docker build --target database --build-arg "PYTHON_BUILDER=$builder" --build-arg "PYTHON_RUNTIME=$runtime" -t whim-local-db backend
+db=$(docker image inspect whim-local-db --format '{{.Id}}')
 for image in whim-local-api whim-local-ops "$db"; do
   trivy image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed=false --exit-code 1 "$image" || exit 1
 done
@@ -57,8 +57,7 @@ ops_id=$(docker image inspect whim-local-ops --format '{{.Id}}')
 Keep the candidate base digests, image IDs, PostgreSQL version, complete
 SBOMs and scan results. Check OS and application inventory coverage, compare
 the recorded PostgreSQL 16 patch version with the upstream security releases
-(the official image may build PostgreSQL from source, which can fall outside
-OS-package inventory). Do not ignore unresolved high/critical findings.
+(the dedicated Ubuntu database image retains its package-manager inventory). Do not ignore unresolved high/critical findings.
 A local image ID is not a published registry digest; no registry needed.
 A rebuilt image is a new candidate, even with the same Git commit.
 

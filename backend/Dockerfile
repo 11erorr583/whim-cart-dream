@@ -47,4 +47,18 @@ COPY sql/ sql/
 USER 10001:10001
 CMD ["-m", "dbops", "--help"]
 
+# Dedicated PostgreSQL staging candidate, with package-manager inventory.
+FROM ${PYTHON_RUNTIME} AS database
+RUN apt-get update \
+    && apt-get upgrade -y \
+    && mkdir -p /etc/postgresql-common \
+    && printf 'create_main_cluster = false\n' > /etc/postgresql-common/createcluster.conf \
+    && apt-get install -y --no-install-recommends postgresql-16 ca-certificates util-linux \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/*
+ENV PATH="/usr/lib/postgresql/16/bin:$PATH"
+COPY staging/db_entry.sh /usr/local/bin/whim-db-entry
+ENTRYPOINT ["/bin/bash", "/usr/local/bin/whim-db-entry"]
+EXPOSE 5432
+
 FROM runtime AS final

@@ -142,13 +142,10 @@ def init(args):
             and re.fullmatch(RECIPIENT, args.backup_role_recipient)
             and len({args.vault_recipient, args.backup_recipient, args.backup_role_recipient}) == 3,
             "Separate vault, backup-job and recovery recipients required")
-    for image in (args.app_image, args.ops_image):
+    for image in (args.app_image, args.ops_image, args.db_image):
         require(re.fullmatch(HEX_ID, image), "Use an exact locally scanned image ID")
         require(docker("image", "inspect", image, "--format", "{{.Id}}").decode().strip() == image,
                 "Local candidate image missing")
-    require(re.fullmatch(r"(?:docker.io/library/)?postgres@sha256:[a-f0-9]{64}", args.db_image),
-            "Use the reviewed PostgreSQL registry digest")
-    docker("image", "inspect", args.db_image)
     root.mkdir(mode=0o700)
     meta = dict(stage="whim-stage-" + secrets.token_hex(8), app=args.app_image, ops=args.ops_image,
                 db=args.db_image, vault=args.vault_recipient, backup=args.backup_recipient,
@@ -171,7 +168,7 @@ def stage_meta(root):
     root = outside(root, directory=True)
     meta = json.loads(private(root / "meta.json").read_text())
     require(re.fullmatch(r"whim-stage-[a-f0-9]{16}", meta["stage"]), "Invalid staging identity")
-    require(re.fullmatch(HEX_ID, meta["app"]) and re.fullmatch(HEX_ID, meta["ops"]),
+    require(all(re.fullmatch(HEX_ID, meta[k]) for k in ("app", "ops", "db")),
             "Invalid candidate IDs")
     return root, meta
 
@@ -183,7 +180,7 @@ def bind(src, dst, *, writable=False):
 
 def pg(root, stage, *args, data=None):
     return docker("exec", "-i", "--user", "postgres", stage + "-db", "psql",
-                  "-X", "-q", "-v", "ON_ERROR_STOP=1", "-U", "whim_stage_admin", *args, data=data)
+                  "-X", "-q", "-v", "ON_ERROR_STOP=1", "-h", "/run/whim-tls", "-U", "whim_stage_admin", *args, data=data)
 
 
 def ready(stage):
@@ -223,15 +220,7 @@ def start_db(stage, meta, root, tmp):
            "--tmpfs", "/run/whim-tls:rw,noexec,nosuid,nodev",
            *bind(tmp / "admin", "/run/admin"), *bind(tmp / "server.key", "/run/server.key"),
            *bind(root / "server.crt", "/run/server.crt"), *bind(hba, "/run/stage.hba"),
-           "-e", "POSTGRES_USER=whim_stage_admin", "-e", "POSTGRES_PASSWORD_FILE=/run/admin",
-           "-e", "POSTGRES_DB=postgres", "--entrypoint", "/bin/bash", meta["db"], "-c",
-           "install -o postgres -g postgres -m 600 /run/server.key /run/whim-tls/server.key; "
-           "install -o postgres -g postgres -m 644 /run/server.crt /run/whim-tls/server.crt; "
-           "install -o postgres -g postgres -m 644 /run/stage.hba /run/whim-tls/hba; "
-           "exec docker-entrypoint.sh postgres -c ssl=on -c ssl_cert_file=/run/whim-tls/server.crt "
-           "-c ssl_key_file=/run/whim-tls/server.key -c hba_file=/run/whim-tls/hba "
-           "-c ssl_min_protocol_version=TLSv1.2 -c password_encryption=scram-sha-256 "
-           "-c log_statement=none -c log_min_error_statement=panic")
+           "--read-only", "--tmpfs=/tmp:rw,noexec,nosuid,nodev", meta["db"])
     for _ in range(60):
         try:
             docker("exec", "--user", "postgres", stage + "-db", "pg_isready",
@@ -292,7 +281,9 @@ def remove_container(stage, suffix):
     found = inspect("container", name)
     if found:
         label_ok(found, stage, "container")
-        docker("rm", "-f", name)
+        if found["State"]["Running"]:
+            docker("stop", "-t", "30", name)
+        docker("rm", name)
 
 
 def up(root, meta, key, backup_key):

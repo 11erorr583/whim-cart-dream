@@ -254,10 +254,10 @@ jobs:
           docker build --pull --build-arg "PYTHON_BUILDER=$builder" --build-arg "PYTHON_RUNTIME=$runtime" -t whim-foundation:ci backend
           docker build --target maintenance --build-arg "PYTHON_BUILDER=$builder" --build-arg "PYTHON_RUNTIME=$runtime" -t whim-maintenance:ci backend
           docker image inspect whim-maintenance:ci --format '{{.Id}}' > "$RUNNER_TEMP/image-evidence/maintenance-image-id.txt"
-          docker pull postgres:16-alpine
-          db=$(docker image inspect postgres:16-alpine --format '{{index .RepoDigests 0}}')
-          [[ "$db" =~ ^(docker.io/library/)?postgres@sha256:[a-f0-9]{64}$ ]]
-          printf '%s\n' "$db" > "$RUNNER_TEMP/image-evidence/postgres-digest.txt"
+          docker build --target database --build-arg "PYTHON_BUILDER=$builder" --build-arg "PYTHON_RUNTIME=$runtime" -t whim-database:ci backend
+          db=$(docker image inspect whim-database:ci --format '{{.Id}}')
+          [[ "$db" =~ ^sha256:[a-f0-9]{64}$ ]]
+          printf '%s\n' "$db" > "$RUNNER_TEMP/image-evidence/postgres-image-id.txt"
           echo "STAGING_POSTGRES_DIGEST=$db" >> "$GITHUB_ENV"
           docker run --rm --network none --entrypoint postgres "$db" --version > "$RUNNER_TEMP/image-evidence/postgres-version.txt"
           docker image inspect whim-foundation:ci --format '{{.Id}}' > "$RUNNER_TEMP/image-evidence/image-id.txt"
@@ -318,7 +318,7 @@ jobs:
           ops, pg = (json.loads((base / x).read_text())["components"] for x in
                ("maintenance-sbom.cdx.json", "postgres-sbom.cdx.json"))
           assert any(c.get("purl","").startswith("pkg:deb/ubuntu/") and c.get("name")=="postgresql-client-16" for c in ops)
-          assert any(c.get("purl","").startswith("pkg:apk/alpine/") for c in pg)
+          assert any(c.get("purl","").startswith("pkg:deb/ubuntu/") and c.get("name")=="postgresql-16" for c in pg)
           PY
           trivy image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed=false --exit-code 1 --format table --output "$RUNNER_TEMP/image-evidence/maintenance-scan.txt" whim-maintenance:ci
           trivy image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed=false --exit-code 1 --format table --output "$RUNNER_TEMP/image-evidence/postgres-scan.txt" "$STAGING_POSTGRES_DIGEST"

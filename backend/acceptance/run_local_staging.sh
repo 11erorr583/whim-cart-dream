@@ -33,10 +33,10 @@ python3 staging/local.py up "$state" --vault-key "$base/vault" --backup-role-key
 stage=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["stage"])' "$state/meta.json")
 # Keep one synthetic row through a stop/restart to prove persistence.
 uid=00000000-0000-4000-8000-000000000099
-docker exec --user postgres "$stage-db" psql -X -q -v ON_ERROR_STOP=1 -U whim_stage_admin -d whim_production -c "INSERT INTO users(id,email,password_hash,display_name) VALUES ('$uid','local-stage@example.invalid','synthetic','staging-only')"
+docker exec --user postgres "$stage-db" psql -h /run/whim-tls -X -q -v ON_ERROR_STOP=1 -U whim_stage_admin -d whim_production -c "INSERT INTO users(id,email,password_hash,display_name) VALUES ('$uid','local-stage@example.invalid','synthetic','staging-only')"
 python3 staging/local.py stop "$state"
 python3 staging/local.py up "$state" --vault-key "$base/vault" --backup-role-key "$base/backup-role"
-test "$(docker exec --user postgres "$stage-db" psql -X -At -U whim_stage_admin -d whim_production -c "SELECT count(*) FROM users WHERE id='$uid'")" = 1
+test "$(docker exec --user postgres "$stage-db" psql -h /run/whim-tls -X -At -U whim_stage_admin -d whim_production -c "SELECT count(*) FROM users WHERE id='$uid'")" = 1
 echo 'PASS: staging row persists across container recreation'
 python3 staging/local.py rotate-runtime "$state" --vault-key "$base/vault"
 result=$(python3 staging/local.py backup "$state" --backup-role-key "$base/backup-role" --backup-role-key "$base/backup-role" --backup-dir "$base/backups")
@@ -46,7 +46,7 @@ digest=$(printf '%s\n' "$result" | sed -n 's/^SHA256 //p')
 printf '{"source":"whim_production","complete":true,"deleted":["%s"]}\n' "$uid" > "$base/journal.json"
 python3 staging/local.py restore-drill "$state" --archive "$base/backups/$name" \
     --sha256 "$digest" --identity "$base/recovery" --journal "$base/journal.json"
-test "$(docker exec --user postgres "$stage-db" psql -X -At -U whim_stage_admin -d whim_production -c "SELECT count(*) FROM users WHERE id='$uid'")" = 1
+test "$(docker exec --user postgres "$stage-db" psql -h /run/whim-tls -X -At -U whim_stage_admin -d whim_production -c "SELECT count(*) FROM users WHERE id='$uid'")" = 1
 python3 staging/local.py check "$state"
 python3 staging/local.py stop "$state"
 echo 'PASS: owner-style local staging lifecycle; source unchanged by restore'

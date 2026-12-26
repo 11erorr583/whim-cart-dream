@@ -12,6 +12,8 @@
 !dbops/**
 !sql/
 !sql/**
+!staging/
+!staging/db_entry.sh
 **/__pycache__/
 **/*.pyc
 **/.env*
