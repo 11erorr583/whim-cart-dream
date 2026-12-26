@@ -1,14 +1,20 @@
 # Use an approved, immutable official Python base digest for both stages.
 # CI resolves and records a candidate digest; release must approve that digest.
 ARG PYTHON_BASE
-FROM ${PYTHON_BASE} AS build
+FROM ${PYTHON_BASE} AS clean-base
+# setuptools is inherited from the official base but not needed with wheel-only
+# installs or in the runtime. Remove it instead of ignoring its advisory.
+RUN python -m pip uninstall --yes setuptools \
+    && python -c "import importlib.util; assert importlib.util.find_spec('setuptools') is None"
+
+FROM clean-base AS build
 WORKDIR /build
 COPY requirements-runtime.txt .
 RUN python -m venv /opt/venv \
     && /opt/venv/bin/python -m pip install --no-cache-dir --require-hashes --only-binary=:all: -r requirements-runtime.txt \
     && /opt/venv/bin/python -m pip check
 
-FROM ${PYTHON_BASE} AS runtime
+FROM clean-base AS runtime
 ENV PATH="/opt/venv/bin:$PATH" \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \

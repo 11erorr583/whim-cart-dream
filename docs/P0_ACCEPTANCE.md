@@ -41,6 +41,32 @@ Node 24 locked install, production build and npm audit succeeded. There
 was no local Docker or PostgreSQL server available in this workspace.
 Historical evidence does not replace the new CI run.
 
+## First integrated CI run
+
+[Run 51925363403](https://github.com/11erorr583/whim-cart-dream/actions/runs/51925363403)
+on commit `1ae6b84a54aa9f4a4c982af3ceff464ab6c006d2`: **7/8 jobs passed**.
+Linux full suite 115 passed; Windows 97 passed; TLS 10/10; encrypted
+recovery drill passed. Frontend, dependency, static-security and secret
+scanning jobs passed. The image built, non-root isolated health and package
+checks passed, and SBOM was generated. However the Trivy gate failed, as designed.
+
+The exact candidate Python base digest was
+`python@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76`.
+The [image evidence artifact](https://github.com/11erorr583/whim-cart-dream/actions/runs/51925363403/artifacts/17902509562)
+records **54 high / 0 critical findings** (53 Debian OS findings without
+a listed fixed version and CVE-2025-47273 in inherited setuptools 70.3.0,
+fixed upstream in 78.1.1). These are scanner findings, not verified
+exploitable application vulnerabilities.
+
+The follow-up candidate removes setuptools from the shared base before
+wheel-only install and smoke-tests its absence, and updates the scanner
+to the verified Trivy v0.77.0 release. A cross-platform locked wheel download
+check for the Alpine alternative failed for pydantic-core 2.50.5; do not
+silently change the ABI or loosen locks. No finding is suppressed.
+Use the next exact-commit scan to verify setuptools removal. Any remaining
+high/critical finding still blocks release. A compatible maintained hardened
+base or upstream patched Debian packages must be evaluated before approval.
+
 ## Reproduce the checks
 
 On a trusted Linux or Windows computer, use Python 3.12, Node 24 and the

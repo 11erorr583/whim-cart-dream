@@ -252,7 +252,7 @@ jobs:
       - name: Smoke-test a non-root read-only container on an isolated network
         run: |
           docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges whim-foundation:ci python -m pip check
-          docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges whim-foundation:ci python -c 'import os,importlib.util; assert os.getuid()==10001; assert all(importlib.util.find_spec(n) is None for n in ("pytest","httpx2","bandit","pip_audit"))'
+          docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges whim-foundation:ci python -c 'import os,importlib.util; assert os.getuid()==10001; assert all(importlib.util.find_spec(n) is None for n in ("pytest","httpx2","bandit","pip_audit","setuptools"))'
           container=$(docker run -d --network none --read-only --tmpfs /tmp:rw,noexec,nosuid,nodev --cap-drop ALL --security-opt no-new-privileges -e WHIM_ENV=test whim-foundation:ci)
           trap 'docker rm -f "$container" >/dev/null' EXIT
           for attempt in {1..25}; do
@@ -268,7 +268,7 @@ jobs:
           image-ref: whim-foundation:ci
           format: cyclonedx
           output: ${{ runner.temp }}/image-evidence/sbom.cdx.json
-          version: v0.70.0
+          version: v0.77.0
           cache: false
       - name: Block high or critical image vulnerabilities
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
@@ -279,7 +279,7 @@ jobs:
           severity: HIGH,CRITICAL
           ignore-unfixed: false
           exit-code: '1'
-          version: v0.70.0
+          version: v0.77.0
           cache: false
           skip-setup-trivy: true
           output: ${{ runner.temp }}/image-evidence/scan.txt

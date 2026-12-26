@@ -116,8 +116,7 @@ and measured verification. Do not treat design documentation as passing tests.
 | P8 Wellness | Not started | Neutral insights, user-defined voluntary goals/pause, privacy-safe feedback. |
 | P9 Release | Not started | Private staging, security scan and authorized penetration test, accessibility/load tests, backup restore, incident drill, exact-commit rollout and rollback; owner sign-off. |
 
-The immediate next milestone is to obtain fresh green CI for the integrated
-P0 package, especially the real PostgreSQL acceptance and runtime image jobs.
+The immediate next milestone is to resolve the blocking runtime image findings and obtain fresh green CI for the exact integrated P0 revision.
 Provision and verify staging infrastructure only with owner-approved provider,
 budget and data policy. Do not enable public registration or production
 business logic while foundation gates are open.
@@ -147,8 +146,14 @@ business logic while foundation gates are open.
   check and pip-audit; Bandit found no medium/high issues in application,
   migrations and maintenance code (5 low subprocess findings; see [P0 acceptance](docs/P0_ACCEPTANCE.md)). Runtime-only Uvicorn health check passed. Locked frontend install,
   TypeScript/Vite build and npm audit passed (0 known vulnerabilities).
-  The new eight-job workflow is configured, not yet verified on this revision.
-  Docker/real PostgreSQL tests could not run in this workspace.
+  Docker/real PostgreSQL tests could not run in the local workspace.
+- Integrated CI [run 51925363403](https://github.com/11erorr583/whim-cart-dream/actions/runs/51925363403)
+  passed seven of eight jobs: 115 Linux and 97 Windows tests, TLS 10/10,
+  rotation/recovery, frontend, dependency audit, static and secret scanning.
+  Candidate image built, isolated smoke test passed, SBOM generated, but
+  image scan blocked release (53 OS and one inherited setuptools high
+  findings, zero critical; OS fixes not listed). Follow-up removes unused
+  setuptools and updates Trivy; fresh CI needed. See [P0 acceptance](docs/P0_ACCEPTANCE.md).
 - No deep security scan, public deployment or production acceptance has been
   verified by this integration.
 
