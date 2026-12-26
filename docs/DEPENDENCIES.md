@@ -76,7 +76,7 @@ base and final registry digest for the exact released image.
 
 ## Remaining production gates
 
-The new CI jobs require fresh successful remote execution. Windows runtime-lock
+Full-inventory candidate CI passed on 9762a2f; each new HEAD still requires fresh successful remote execution. Windows runtime-lock
 installation is not yet separately verified. Remaining gates include the
 approved immutable release digest, reviewed vulnerability-update workflow,
 required main checks, and exact-tested-commit staging/release gates.
