@@ -1,0 +1,12 @@
+# Dedicated cloud database, no public listener configuration or default credentials.
+ARG PYTHON_RUNTIME=ubuntu@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09
+FROM ${PYTHON_RUNTIME}
+RUN apt-get update && apt-get upgrade -y \
+    && mkdir -p /etc/postgresql-common \
+    && printf 'create_main_cluster = false\n' > /etc/postgresql-common/createcluster.conf \
+    && apt-get install -y --no-install-recommends postgresql-16 ca-certificates util-linux \
+    && apt-get clean && rm -rf /var/lib/apt/lists/*
+ENV PATH="/usr/lib/postgresql/16/bin:$PATH"
+COPY staging/railway_db.sh /usr/local/bin/whim-cloud-db
+ENTRYPOINT ["/bin/bash", "/usr/local/bin/whim-cloud-db"]
+EXPOSE 5432

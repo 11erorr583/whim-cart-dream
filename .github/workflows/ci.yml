@@ -327,6 +327,13 @@ jobs:
           sudo apt-get update
           sudo apt-get install --no-install-recommends -y age
           bash backend/acceptance/run_local_staging.sh
+      - name: Build, scan and rehearse the private Railway candidate
+        run: |
+          runtime=$(sed -n '2p' "$RUNNER_TEMP/image-evidence/base-digest.txt")
+          docker build --build-arg "PYTHON_RUNTIME=$runtime" -f backend/Dockerfile.railway-db -t whim-railway-db:ci backend
+          trivy image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed=false --exit-code 1 --format table --output "$RUNNER_TEMP/image-evidence/railway-db-scan.txt" whim-railway-db:ci
+          docker image inspect whim-railway-db:ci --format '{{.Id}}' > "$RUNNER_TEMP/image-evidence/railway-db-image-id.txt"
+          bash backend/acceptance/run_railway_staging.sh
       - name: Preserve candidate digest, SBOM and scan evidence
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
